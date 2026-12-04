@@ -16,9 +16,9 @@ const fmt = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /**
- * One of my own profiles, laid out like every profile page (components/ProfileViewLayout.tsx): the document from the top, the
- * person's name in a rail that stays in view (with "Open in editor" (the latest version) and the version history under it), "← My Profiles" at
- * the top left, and Download PDF in the dock at the bottom right (it downloads the version shown, the latest).
+ * One of my own profiles (components/ProfileViewLayout.tsx, panel="right"): "← My Profiles" at the top left, the document as the
+ * main column on the left, and on the right a panel that stays in view: the name card (Primary / Mark as primary), "Open in editor"
+ * (the latest version), Delete profile, the version history and, last, Download PDF (the version shown, the latest).
  */
 export default async function ProfileDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -35,6 +35,7 @@ export default async function ProfileDetailPage({ params }: { params: Promise<{ 
     <ProfileViewLayout
       backHref="/profiles"
       backLabel="My Profiles"
+      panel="right"
       name={profile.candidateName}
       role={profile.jobTitle}
       facts={[`${profile.template === "internal" ? "Internal" : "External"} profile · ${profile.versionCount} ${profile.versionCount === 1 ? "version" : "versions"}`]}
@@ -50,37 +51,39 @@ export default async function ProfileDetailPage({ params }: { params: Promise<{ 
             </Link>
           )}
           <DeleteProfileButton profileId={profile.id} />
-          <section aria-labelledby="version-history">
-            <h2 id="version-history" className="mb-3 text-sm font-medium uppercase tracking-wide text-ink-light">
-              Version history
-            </h2>
-            <ol className="space-y-3">
-              {versions.map((v) => {
-                const full = byId.get(v.id);
-                return (
-                  <li key={v.id} className="border border-gray-200 bg-white p-4 shadow-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-medium text-ink-dark">
-                        {versionName(v.versionNo)}
-                      </p>
-                      <span className="flex shrink-0 items-center gap-1">
-                        {v.kind === "role_specific" && <span className="bg-brand-50 px-2 py-0.5 text-xs text-brand-700">Role-specific</span>}
-                        <DeleteVersionButton profileId={profile.id} versionId={v.id} versionNo={v.versionNo} isLastVersion={versions.length === 1} />
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-ink-light">{fmt(v.createdAt)}</p>
-                    <div className="mt-3 flex flex-wrap items-start gap-2">
-                      <Link href={`${home}?version=${v.id}`} className="border border-gray-300 px-3 py-1.5 text-xs font-medium text-ink hover:bg-gray-50">
-                        Open in editor
-                      </Link>
-                      {full && <DownloadPdfButton template={full.template} data={full.data} versionId={v.id} />}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
         </div>
+      }
+      history={
+        <section aria-labelledby="version-history">
+          <h2 id="version-history" className="mb-3 text-sm font-medium uppercase tracking-wide text-ink-light">
+            Version history
+          </h2>
+          <ol className="space-y-3">
+            {versions.map((v) => {
+              const full = byId.get(v.id);
+              return (
+                <li key={v.id} className="border border-gray-200 bg-white p-4 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-medium text-ink-dark">
+                      {versionName(v.versionNo)}
+                    </p>
+                    <span className="flex shrink-0 items-center gap-1">
+                      {v.kind === "role_specific" && <span className="bg-brand-50 px-2 py-0.5 text-xs text-brand-700">Role-specific</span>}
+                      <DeleteVersionButton profileId={profile.id} versionId={v.id} versionNo={v.versionNo} isLastVersion={versions.length === 1} />
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-ink-light">{fmt(v.createdAt)}</p>
+                  <div className="mt-3 flex flex-wrap items-start gap-2">
+                    <Link href={`${home}?version=${v.id}`} className="border border-gray-300 px-3 py-1.5 text-xs font-medium text-ink hover:bg-gray-50">
+                      Open in editor
+                    </Link>
+                    {full && <DownloadPdfButton template={full.template} data={full.data} versionId={v.id} />}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
       }
       actions={latest ? <DownloadPdfButton dock template={latest.template} data={latest.data} versionId={latestVersionId ?? versions[0]?.id ?? ""} /> : undefined}
     >

@@ -59,6 +59,11 @@ RPCs `save_profile_version`, `submit_profile_version`, `set_primary_profile`; se
 
 ## 4. Recent changes (newest first)
 
+- **2026-12-04** Layout (branch `feat/preview-page-breaks`): `page-container` side padding grows with the window
+  (`--page-gutter: clamp(1rem, 6vw, 7.5rem)`, content at most 77rem): about 23px on a phone, 71px at 1180, 82px at 1366, and
+  344px at 1920 as before. The profile page `/profiles/<id>` uses `ProfileViewLayout panel="right"`: document on the left, one
+  panel on the right (name card, Open in editor, Delete profile, version history, Download PDF); Profile Hub pages are unchanged.
+
 - **2026-12-04** Show page breaks on Preview & Submit (internal, branch `feat/preview-page-breaks`): on demand, builds the real
   PDF once (`/api/pdf?purpose=pageBreaks`: own rate limit, small in-memory cache, never a consent row), reads each page's
   columns (`lib/pdfColumns.ts`) and maps them onto the editable view (`lib/pdfPageMap.ts`): one sheet per PDF page with a
