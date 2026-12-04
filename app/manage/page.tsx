@@ -58,7 +58,7 @@ export default async function ManagePage({ searchParams }: { searchParams: Promi
   if (tab === "team") {
     return (
       <div className="w-full text-ink">
-        <PageHero title="Profile Hub" subtitle="View all your team members’ profiles in one place." compact />
+        <PageHero title="Profile Hub" subtitle="View all your team members’ profiles in one place." compact align="left" />
         <main className="page-container pb-10 pt-5">
           {tabs}
           <TeamList user={user} access={access} filters={parseTeamFilters(sp)} />
@@ -84,7 +84,7 @@ export default async function ManagePage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="w-full text-ink">
-      <PageHero title="Profile Hub" subtitle="Search team members by name. Each shows their primary profile. Read-only." compact />
+      <PageHero title="Profile Hub" subtitle="Search team members by name. Each shows their primary profile. Read-only." compact align="left" />
 
       <main className="page-container pb-10 pt-5">
         {tabs}

@@ -43,7 +43,7 @@ export default async function AdminCompliancePage() {
 
   return (
     <div className="w-full text-ink">
-      <PageHero title="Client-name registry" subtitle="Synchronised from the InfoBeans Client List. Profiles may not name a registered client." compact />
+      <PageHero title="Client-name registry" subtitle="Synchronised from the InfoBeans Client List. Profiles may not name a registered client." compact align="left" />
       <main className="page-container space-y-6 pb-10 pt-5">
         {!overview ? (
           <p className="border border-brand-200 bg-brand-50 p-4 text-sm text-brand-700">
