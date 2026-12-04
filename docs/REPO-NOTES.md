@@ -60,8 +60,8 @@ RPCs `save_profile_version`, `submit_profile_version`, `set_primary_profile`; se
 ## 4. Recent changes (newest first)
 
 - **2026-12-04** Layout (branch `feat/preview-page-breaks`): `page-container` side padding grows with the window
-  (`--page-gutter: clamp(1rem, 6vw, 7.5rem)`, content at most 77rem): about 23px on a phone, 71px at 1180, 82px at 1366, and
-  344px at 1920 as before. Every profile page (`/profiles/<id>`, `/manage/<id>`, `/profile/<IB code>`, `ProfileViewLayout`):
+  (`--page-gutter: clamp(1.5rem, 8vw, 10rem)`, content at most 72rem = 1152px): 384px at 1920, 192px at 1536, 109px at 1366,
+  94px at 1180, 31px on a 390px phone. Edit details banner at 13px. Every profile page (`/profiles/<id>`, `/manage/<id>`, `/profile/<IB code>`, `ProfileViewLayout`):
   document on the left, one sticky panel on the right (name card, rail, version history, then the actions such as Download PDF);
   on a phone: back, card, document, history, actions bar. Chip "add" input: 34px, chip font, 220px growing with the text
   (`field-sizing: content`). Edit details banner: one sentence pair, no forced break.

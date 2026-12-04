@@ -37,12 +37,12 @@
 
 /* ONE page width for the header, the footer and every page's content (login, Generator, My Profiles, profile pages, Profile Hub,
    Instructions): same max-width, same side padding, so everything starts at the same x position. Use the `page-container` class.
-   The side padding grows with the window (6% of its width: about 23px on a phone, 70-80px on a laptop, up to 120px), and the
-   content is never wider than --page-content-max (77rem = 1232px), so on a large screen the margins are as wide as before
-   (344px each side at 1920px) and on a laptop the content no longer runs almost to the edge. */
+   The side padding grows with the window (8% of its width: at least 24px, at most 160px), and the content is never wider than
+   --page-content-max (72rem = 1152px): margins of about 384px at 1920px, 192px at 1536, 109px at 1366, 94px at 1180, 31px on a
+   390px phone. */
 :root {
-  --page-content-max: 77rem;
-  --page-gutter: clamp(1rem, 6vw, 7.5rem);
+  --page-content-max: 72rem;
+  --page-gutter: clamp(1.5rem, 8vw, 10rem);
 }
 @utility page-container {
   width: 100%;

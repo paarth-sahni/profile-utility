@@ -5,7 +5,7 @@
  */
 export default function ExtractionSummary() {
   return (
-    <div className="flex items-start gap-3 border border-hairline bg-white px-4 py-3 text-sm text-ink shadow-sm" data-extraction-summary>
+    <div className="flex items-start gap-3 border border-hairline bg-white px-4 py-3 text-[13px] text-ink shadow-sm" data-extraction-summary>
       <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center bg-brand-500 text-[11px] text-white" aria-hidden>
         ✓
       </span>
