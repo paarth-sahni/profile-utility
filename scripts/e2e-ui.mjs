@@ -480,9 +480,9 @@ await t.scenario("optional sections: 'left out of the document' notes, and only 
   await goto("/internal");
   await click("Get started");
   await waitFor("!!document.querySelector('label input')", "review form");
-  /** Types into the field whose label text is exactly `label` (ignoring "(optional)"), input or textarea. */
+  /** Types into the field whose label text is exactly `label` (ignoring "(optional)" and the required "*"), input or textarea. */
   const fill = (label, value) =>
-    ev(`(()=>{const l=[...document.querySelectorAll('label')].find(l=>(l.querySelector('span')?.textContent??'').replace('(optional)','').trim()===${JSON.stringify(label)}); const i=l?.querySelector('input,textarea'); if(!i) return false; const proto=i.tagName==='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement; Object.getOwnPropertyDescriptor(proto.prototype,'value').set.call(i,${JSON.stringify(value)}); i.dispatchEvent(new Event('input',{bubbles:true})); return true})()`);
+    ev(`(()=>{const l=[...document.querySelectorAll('label')].find(l=>(l.querySelector('span')?.textContent??'').replace('(optional)','').replace('*','').trim()===${JSON.stringify(label)}); const i=l?.querySelector('input,textarea'); if(!i) return false; const proto=i.tagName==='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement; Object.getOwnPropertyDescriptor(proto.prototype,'value').set.call(i,${JSON.stringify(value)}); i.dispatchEvent(new Event('input',{bubbles:true})); return true})()`);
   const notes = () =>
     ev(`JSON.stringify([...document.querySelectorAll('h3')].filter(h=>h.textContent.includes('left out of the document')).map(h=>h.textContent.replace('— left out of the document','').trim()))`);
 

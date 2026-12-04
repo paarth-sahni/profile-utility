@@ -23,6 +23,7 @@ export default async function ProfilesPage() {
       <PageHero
         title="My Profiles"
         compact
+        align="left"
         action={
           <Link href="/internal" className="bg-brand-500 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-600">
             Create new profile
@@ -30,7 +31,7 @@ export default async function ProfilesPage() {
         }
       />
 
-      <main className="mx-auto w-full max-w-6xl px-4 pb-10 pt-4">
+      <main className="page-container pb-10 pt-4">
 
         {profiles.length === 0 ? (
           <div className="border border-dashed border-gray-300 bg-white px-6 py-16 text-center">
@@ -44,18 +45,20 @@ export default async function ProfilesPage() {
             </Link>
           </div>
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {profiles.map((p) => (
               <li
                 key={p.id}
                 data-profile-card={p.id}
-                className="flex h-full flex-col border border-gray-200 bg-white shadow-sm transition hover:border-brand-300 hover:shadow-md"
+                className="relative flex h-full flex-col border border-gray-200 bg-white shadow-sm transition hover:border-brand-300 hover:shadow-md"
               >
-                <Link href={`/profiles/${p.id}`} className="block flex-1 p-5 pb-3">
-                  <div className="mb-3 flex min-h-[1.375rem] items-center justify-between gap-2">
-                    <span>{p.isPrimary && <PrimaryBadge />}</span>
-                    <span className="text-xs text-ink-light">{fmt(p.updatedAt)}</span>
-                  </div>
+                {/* top of the card: the Primary badge, or "Mark as primary" in the same place (above the card-wide link) */}
+                <div className="mx-5 mt-5 flex min-h-8 items-center justify-between gap-2">
+                  <span className="relative z-10 flex">{p.isPrimary ? <PrimaryBadge /> : <MarkPrimaryButton profileId={p.id} />}</span>
+                  <span className="text-xs text-ink-light">{fmt(p.updatedAt)}</span>
+                </div>
+                {/* the whole card opens the profile (the link's ::after covers it) */}
+                <Link href={`/profiles/${p.id}`} className="block flex-1 p-5 pt-3 after:absolute after:inset-0">
                   <p
                     className="line-clamp-2 break-words text-base font-medium leading-snug text-ink-dark"
                     title={profileDisplayName(p.candidateName, p.jobTitle, ibCode)}
@@ -66,11 +69,6 @@ export default async function ProfilesPage() {
                     {p.versionCount} {p.versionCount === 1 ? "version" : "versions"}
                   </p>
                 </Link>
-                {!p.isPrimary && (
-                  <div className="px-5 pb-4">
-                    <MarkPrimaryButton profileId={p.id} />
-                  </div>
-                )}
               </li>
             ))}
           </ul>

@@ -35,6 +35,24 @@
   --foreground: #373742;
 }
 
+/* ONE page width for the header, the footer and every page's content (login, Generator, My Profiles, profile pages, Profile Hub,
+   Instructions): same max-width, same side padding, so everything starts at the same x position. Use the `page-container` class. */
+:root {
+  --page-max: 80rem;
+  --page-gutter: 1rem;
+}
+@media (min-width: 48rem) {
+  :root {
+    --page-gutter: 1.5rem;
+  }
+}
+@utility page-container {
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding-inline: var(--page-gutter);
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

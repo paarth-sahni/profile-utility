@@ -28,7 +28,7 @@ export default function ProfileViewLayout({
   role?: string;
   /** Short lines under the name: the profile kind, the owner, the IB code. */
   facts?: string[];
-  /** Small status items next to each other under the facts (the Primary badge, "Mark as primary"). */
+  /** Small status items at the top of the name card (the Primary badge, or "Mark as primary" in the same place). */
   badges?: ReactNode;
   /** More in the rail below the name card: a button, the version history. */
   rail?: ReactNode;
@@ -43,13 +43,15 @@ export default function ProfileViewLayout({
     ? "md:grid-cols-[minmax(0,1fr)_11rem] lg:grid-cols-[14rem_minmax(0,1fr)_11rem] xl:grid-cols-[17rem_minmax(0,1fr)_13rem]"
     : "md:grid-cols-1 lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)]";
   return (
-    <main className={`mx-auto w-full max-w-[96rem] px-4 pb-8 pt-4 text-ink md:grid md:gap-x-6 md:gap-y-4 md:px-6 ${columns}`} data-profile-view>
+    <main className={`page-container pb-8 pt-4 text-ink md:grid md:gap-x-6 md:gap-y-4 ${columns}`} data-profile-view>
       <Link href={backHref} className="inline-flex items-center gap-1 justify-self-start text-sm font-medium text-brand-600 hover:underline md:col-span-full">
         <span aria-hidden>←</span> {backLabel}
       </Link>
 
       <aside aria-label="Whose profile this is" className="mt-4 md:col-span-full md:mt-0 lg:sticky lg:top-20 lg:col-span-1 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto" data-profile-rail>
         <div className="border border-gray-200 bg-white p-5 shadow-sm">
+          {/* the Primary badge and "Mark as primary" sit in the same place: the top of the card */}
+          {badges && <div className="mb-3 flex min-h-8 flex-wrap items-center gap-2">{badges}</div>}
           <h1 className="break-words text-xl font-medium leading-snug text-ink-dark" data-profile-name>
             {name}
           </h1>
@@ -59,7 +61,6 @@ export default function ProfileViewLayout({
               {fact}
             </p>
           ))}
-          {badges && <div className="mt-3 flex flex-wrap items-start gap-2">{badges}</div>}
         </div>
         {rail && <div className="mt-4">{rail}</div>}
       </aside>

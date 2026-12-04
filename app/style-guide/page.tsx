@@ -9,7 +9,7 @@ const PDF_URL = `${BASE}/style-guide/Style%20Guide.pdf`;
 
 export default function StyleGuidePage() {
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-6">
+    <main className="page-container flex flex-1 flex-col py-6">
       <div className="mb-4 flex items-center justify-between gap-4">
         <div className="border-l-4 border-brand-500 pl-4">
           <h1 className="text-2xl font-bold text-ink-dark">Style Guide</h1>

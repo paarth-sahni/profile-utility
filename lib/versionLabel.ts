@@ -11,3 +11,8 @@ export const BASE_LABEL = "Base";
 export function labelForVersion(no: number): string {
   return no <= 1 ? BASE_LABEL : `v${no}`;
 }
+
+/** What the UI calls version number `no` (1-based): "Version 1", "Version 2", ... (the stored label is unchanged). */
+export function versionName(no: number): string {
+  return `Version ${no}`;
+}

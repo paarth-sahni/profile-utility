@@ -37,7 +37,7 @@ export default function SiteNav({ user }: { user?: NavUser | null }) {
   return (
     <header className="sticky top-0 z-30 border-b border-gray-200 bg-white/90 backdrop-blur">
       {/* Phones: menu button (opens a left sidebar), app title, profile icon. Nothing else. */}
-      <div className="flex items-center gap-2 px-3 py-2.5 md:hidden">
+      <div className="page-container flex items-center gap-2 py-2.5 md:hidden">
         {onLogin ? (
           <Link href={home} className="mx-auto flex items-center py-1">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -58,8 +58,10 @@ export default function SiteNav({ user }: { user?: NavUser | null }) {
       </div>
 
       {/* Larger screens: logo, links and profile menu in one row. */}
-      <nav className="mx-auto hidden max-w-6xl items-center justify-between px-4 py-3 md:flex">
-        <Link href={home} className="flex items-center gap-3">
+      <nav className="page-container hidden items-center justify-between py-3 md:flex">
+        {/* logo.png has transparent space left of the artwork (153 of its 1000 px width, height 319): pulled left by that much so
+            the visible logo starts at the page container's edge, like the content and the footer */}
+        <Link href={home} className="ml-[calc(-3rem*153/319)] flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`${BASE}/img/logo.png`} alt="InfoBeans" width={240} height={76} className="h-12 w-auto" />
         </Link>

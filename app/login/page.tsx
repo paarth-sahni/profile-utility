@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const { next, error } = await searchParams;
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-8">
+    <main className="page-container flex flex-1 items-center justify-center py-8">
       <LoginCard
         next={safeNextPath(next)}
         initialError={error ? (LOGIN_ERRORS[error] ?? LOGIN_ERRORS.failed) : null}

@@ -183,9 +183,9 @@ export async function startHarness(title) {
       while (Date.now() - t0 < 4000 && !(await ev(`(()=>{const i=${input}; return !!i && Object.keys(i).some(k=>k.startsWith('__reactProps'))})()`))) await sleep(100);
       return ev(`(()=>{const i=${input}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,${JSON.stringify(v)}); i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
     },
-    /** Types into the field whose label text is exactly `label` (ignoring "(optional)"), input or textarea. */
+    /** Types into the field whose label text is exactly `label` (ignoring "(optional)" and the required "*"), input or textarea. */
     fill: (label, value) =>
-      ev(`(()=>{const l=[...document.querySelectorAll('label')].find(l=>(l.querySelector('span')?.textContent??'').replace('(optional)','').trim()===${JSON.stringify(label)}); const i=l?.querySelector('input,textarea'); if(!i) return false; const proto=i.tagName==='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement; Object.getOwnPropertyDescriptor(proto.prototype,'value').set.call(i,${JSON.stringify(value)}); i.dispatchEvent(new Event('input',{bubbles:true})); return true})()`),
+      ev(`(()=>{const l=[...document.querySelectorAll('label')].find(l=>(l.querySelector('span')?.textContent??'').replace('(optional)','').replace('*','').trim()===${JSON.stringify(label)}); const i=l?.querySelector('input,textarea'); if(!i) return false; const proto=i.tagName==='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement; Object.getOwnPropertyDescriptor(proto.prototype,'value').set.call(i,${JSON.stringify(value)}); i.dispatchEvent(new Event('input',{bubbles:true})); return true})()`),
     /** Types into the input whose accessible name (aria-label) is exactly `name`, e.g. "Skill 1 rating". */
     fillNamed: (name, value) =>
       ev(`(()=>{const i=document.querySelector('input[aria-label=${JSON.stringify(name)}]'); if(!i) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,${JSON.stringify(value)}); i.dispatchEvent(new Event('input',{bubbles:true})); return true})()`),

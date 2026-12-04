@@ -10,7 +10,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { acceptRatingInput } from "@/lib/rating";
 import type { InternalResume } from "@/lib/schemas";
-import { AddButton, MarkedText, moveItem, type Range } from "./fields";
+import { AddButton, MarkedText, RequiredMark, moveItem, type Range } from "./fields";
 import DragHandle from "./reorder";
 
 type Skill = InternalResume["skills"][number];
@@ -51,10 +51,10 @@ export default function SkillsTable({
                 <span className="sr-only">Number</span>
               </th>
               <th scope="col" className="pb-1 pr-2 font-medium">
-                Skill
+                Skill <RequiredMark />
               </th>
-              <th scope="col" className="w-28 pb-1 pr-2 font-medium">
-                Rating <span className="font-normal text-gray-400">(out of 5)</span>
+              <th scope="col" className="w-36 pb-1 pr-2 font-medium">
+                Rating <RequiredMark /> <span className="font-normal text-gray-400">(out of 5)</span>
               </th>
               <th scope="col" className="w-20 pb-1 font-medium">
                 <span className="sr-only">Reorder and remove</span>

@@ -59,11 +59,12 @@ export default function InternalForm({
     <Accordion expandTick={expandTick}>
       <Section title="Profile" defaultOpen invalid={hasErrorUnder(fe, "name", "jobTitle", "experienceSummary", "overview", "specialization")}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Name" {...mk("name")} value={data.name} onChange={(v) => set("name", v)} />
-          <Field label="Job title" {...mk("jobTitle")} value={data.jobTitle} onChange={(v) => set("jobTitle", v)} />
+          <Field label="Name" required {...mk("name")} value={data.name} onChange={(v) => set("name", v)} />
+          <Field label="Job title" required {...mk("jobTitle")} value={data.jobTitle} onChange={(v) => set("jobTitle", v)} />
           {fromScratch ? (
             <Field
               label="Years of Industry Experience"
+              required
               error={fe["experienceSummary"]}
               numeric
               value={data.experienceSummary}
@@ -75,7 +76,7 @@ export default function InternalForm({
               }
             />
           ) : (
-            <Field label="Experience summary" {...mk("experienceSummary")} value={data.experienceSummary} onChange={(v) => set("experienceSummary", v)} />
+            <Field label="Experience summary" required {...mk("experienceSummary")} value={data.experienceSummary} onChange={(v) => set("experienceSummary", v)} />
           )}
           <Field
             label="Specialization"
@@ -87,14 +88,14 @@ export default function InternalForm({
             hint={`Max 5 words · ${wordCount(data.specialization)} used`}
           />
         </div>
-        <AreaField label="Overview" {...mk("overview")} value={data.overview} onChange={(v) => set("overview", v)} />
+        <AreaField label="Overview" required {...mk("overview")} value={data.overview} onChange={(v) => set("overview", v)} />
       </Section>
 
       <Section title="Education & Training" invalid={hasErrorUnder(fe, "education")}>
         <p className="text-xs text-ink-light">Highest qualification only — the profile carries a single education entry.</p>
         <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
-          <Field label="Year" {...mk("education.0.year")} value={data.education[0].year} onChange={(v) => set("education", [{ ...data.education[0], year: v }])} />
-          <Field label="Qualification" {...mk("education.0.qualification")} value={data.education[0].qualification} onChange={(v) => set("education", [{ ...data.education[0], qualification: v }])} />
+          <Field label="Year" required {...mk("education.0.year")} value={data.education[0].year} onChange={(v) => set("education", [{ ...data.education[0], year: v }])} />
+          <Field label="Qualification" required {...mk("education.0.qualification")} value={data.education[0].qualification} onChange={(v) => set("education", [{ ...data.education[0], qualification: v }])} />
         </div>
       </Section>
 
@@ -141,7 +142,7 @@ export default function InternalForm({
                 }}
               >
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Project Name" {...mk(`projects.${i}.title`)} value={p.title} onChange={(v) => setP({ title: v })} />
+                  <Field label="Project Name" required {...mk(`projects.${i}.title`)} value={p.title} onChange={(v) => setP({ title: v })} />
                   <Field label="Duration" optional {...mk(`projects.${i}.duration`)} value={p.duration} onChange={(v) => setP({ duration: v })} />
                   <Field label="Team size" optional {...mk(`projects.${i}.teamSize`)} value={p.teamSize} onChange={(v) => setP({ teamSize: v })} />
                   <Field label="Role" optional {...mk(`projects.${i}.role`)} value={p.role} onChange={(v) => setP({ role: v })} />
@@ -160,14 +161,13 @@ export default function InternalForm({
                   onChange={(v) => setP({ toolsAndTechnologies: v })}
                   placeholder="e.g. Java, Spring Boot, AWS (S3, EC2)"
                 />
-                <AreaField label="Project Description" optional {...mk(`projects.${i}.description`)} value={p.description} onChange={(v) => setP({ description: v })} />
+                <AreaField label="Project Description" {...mk(`projects.${i}.description`)} value={p.description} onChange={(v) => setP({ description: v })} />
                 <StringListEditor
-                  label="Responsibilities (bullets)"
+                  label="Responsibilities (add each one separately)"
                   items={p.responsibilities}
                   marks={listMarks(`projects.${i}.responsibilities`)}
                   onChange={(v) => setP({ responsibilities: v })}
                   addLabel="Add responsibility"
-                  multiline
                 />
               </CollapsibleItemCard>
             );

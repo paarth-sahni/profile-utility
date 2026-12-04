@@ -16,6 +16,7 @@
  * Submit sends the tick with the save request and the server records it only after its checks pass, so a refused Submit
  * leaves no consent record.
  */
+import { versionName } from "@/lib/versionLabel";
 import { useEffect, useId, useRef, useState } from "react";
 import ConsentCheckbox, { CONSENT_REQUIRED } from "@/components/ConsentCheckbox";
 import type { Range } from "@/components/fields";
@@ -425,7 +426,7 @@ export default function PreviewStep({
 
       {submitted && (
         <div role="status" data-submitted className="border border-gray-200 bg-white p-4 text-sm text-ink shadow-sm">
-          Submitted &middot; saved to My Profiles &middot; v{submitted.versionNo}
+          Submitted &middot; saved to My Profiles &middot; {versionName(submitted.versionNo)}
           {submitted.isPrimary ? <> &middot; your primary profile</> : null} &middot;{" "}
           <a href={`/profiles/${submitted.profileId}`} className="font-medium text-brand-600 hover:underline">
             View in My Profiles

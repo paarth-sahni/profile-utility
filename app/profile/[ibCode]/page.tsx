@@ -25,7 +25,7 @@ const IB_CODE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
 
 function Message({ title, text }: { title: string; text: string }) {
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-16 text-center">
+    <main className="page-container py-16 text-center">
       <h1 className="text-2xl font-medium text-ink-dark">{title}</h1>
       <p className="mt-2 text-sm text-ink-light">{text}</p>
       <Link href="/profiles" className="mt-6 inline-block text-sm font-medium text-brand-600 hover:underline">

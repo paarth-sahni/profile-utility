@@ -12,6 +12,24 @@ const TAG_SEPARATOR = { test: (v: string) => v.includes(",") || v.includes(Strin
 /** Wording shown wherever an optional section has nothing in it: the generated document leaves it out entirely. */
 export const LEFT_OUT_NOTE = "— left out of the document";
 
+/** The red asterisk after the label of a required field (which fields are required is decided by lib/schemas.ts). */
+export function RequiredMark() {
+  return (
+    <span className="text-brand-500" aria-hidden data-required-mark>
+      *
+    </span>
+  );
+}
+
+/** The key to the asterisks, once per form. */
+export function RequiredHint() {
+  return (
+    <p className="text-xs text-ink-light" data-required-hint>
+      <RequiredMark /> Required field
+    </p>
+  );
+}
+
 /** Lets "Expand all / Collapse all" (and "expand on error") reach every Section inside an Accordion. */
 const AccordionContext = createContext<{ mode: "open" | "closed"; tick: number }>({ mode: "closed", tick: 0 });
 
@@ -31,7 +49,9 @@ export function Accordion({ children, expandTick = 0 }: { children: ReactNode; e
   return (
     <AccordionContext.Provider value={signal}>
       <div className="space-y-3">
-        <div className="flex justify-end gap-3 text-xs font-medium">
+        <div className="flex items-center gap-3 text-xs font-medium">
+          <RequiredHint />
+          <span className="flex-1" />
           <button type="button" onClick={() => bump("open")} className="text-brand-600 hover:underline">
             Expand all
           </button>
@@ -58,9 +78,12 @@ export function Section({
   empty = false,
   invalid = false,
   reorderable = false,
+  required = false,
 }: {
   title: string;
   children: ReactNode;
+  /** The section itself is required (it has no field label of its own to carry the asterisk, e.g. the external Skills). */
+  required?: boolean;
   actions?: ReactNode;
   onRemove?: () => void;
   defaultOpen?: boolean;
@@ -110,6 +133,12 @@ export function Section({
           </svg>
           <h3 className={`min-w-0 truncate text-sm font-medium uppercase tracking-wide ${invalid ? "text-ink-dark" : "text-gray-700"}`}>
             {title}
+            {required && (
+              <>
+                {" "}
+                <RequiredMark />
+              </>
+            )}
             {empty && <span className="ml-2 text-xs font-normal normal-case tracking-normal text-gray-400">{LEFT_OUT_NOTE}</span>}
           </h3>
           {invalid && (
@@ -192,15 +221,18 @@ export function Field({
   highlights,
   rating = false,
   maxLength,
+  required = false,
 }: {
   label: string;
+  /** Required by the validation rules: a red asterisk after the label. */
+  required?: boolean;
   value: string;
   onChange: (v: string) => void;
   /** Parts of the text that name a registered client; shown marked under the field. */
   highlights?: Range[];
   /** Longest text the field takes (typing stops there). */
   maxLength?: number;
-  /** When true, shows a ✕ to clear the value so this field is left out of the final document. */
+  /** When true, shows a ✕ to clear the value so this field is left out of the final document (no label text: only required fields are marked). */
   optional?: boolean;
   /** Restrict input to digits — non-digit characters are stripped as the user types. */
   numeric?: boolean;
@@ -230,15 +262,16 @@ export function Field({
   };
   return (
     <label className="block" data-invalid={error ? "true" : undefined}>
-      <span className="mb-1 flex items-center gap-2 text-xs font-medium text-gray-600">
+      <span className="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600">
         {label}
-        {optional && <span className="font-normal text-gray-400">(optional)</span>}
+        {required && <RequiredMark />}
       </span>
       <div className="relative">
         <input
           type="text"
           inputMode={rating ? "decimal" : numeric ? "numeric" : undefined}
           maxLength={rating ? 3 : maxLength}
+          aria-required={required || undefined}
           value={value}
           onChange={(e) => handleChange(e.target.value)}
           className={`w-full border py-2 pl-3 text-sm text-ink focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus ${
@@ -274,9 +307,9 @@ export function AreaField({
   value,
   onChange,
   rows = 4,
-  optional = false,
   error,
   highlights,
+  required = false,
 }: {
   label: string;
   value: string;
@@ -284,20 +317,21 @@ export function AreaField({
   /** Parts of the text that name a registered client; shown marked under the field. */
   highlights?: Range[];
   rows?: number;
-  /** Marks the field "(optional)": when empty it is left out of the document. */
-  optional?: boolean;
+  /** Required by the validation rules: a red asterisk after the label. */
+  required?: boolean;
   /** A problem with this field: highlights it in red and shows the message under it. */
   error?: string;
 }) {
   return (
     <label className="block" data-invalid={error ? "true" : undefined}>
-      <span className="mb-1 flex items-center gap-2 text-xs font-medium text-gray-600">
+      <span className="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600">
         {label}
-        {optional && <span className="font-normal text-gray-400">(optional)</span>}
+        {required && <RequiredMark />}
       </span>
       <textarea
         value={value}
         rows={rows}
+        aria-required={required || undefined}
         onChange={(e) => onChange(e.target.value)}
         className={`w-full border px-3 py-2 text-sm text-ink focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus ${
           error ? "border-brand-500 bg-brand-50/40" : "border-gray-300"

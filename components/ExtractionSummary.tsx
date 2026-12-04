@@ -1,5 +1,5 @@
 /**
- * Purpose: the single heads-up line above the Review form after a resume was read: where the profile came from and
+ * Purpose: the two-line heads-up above the Review form after a resume was read: where the profile came from and
  * a reminder to review every section. Replaces the old technical "How this profile was read" block and the amber
  * "double-check" list.
  */
@@ -12,15 +12,14 @@ export default function ExtractionSummary({ fileName }: { fileName: string | nul
       <p>
         {fileName ? (
           <>
-            We filled this in from <span className="font-medium break-all">{fileName}</span>.{" "}
+            Filled in from <span className="font-medium break-all">{fileName}</span>.{" "}
           </>
         ) : (
-          <>We filled this in from your resume. </>
+          <>Filled in from your resume. </>
         )}
-        Please review every section and complete anything that is missing.
+        Please review each section and complete anything missing.
         <span className="mt-1 block text-ink-light">
-          Names of clients, companies and projects must not appear in a profile. Any that match our client list are marked in red and need to be
-          removed or rephrased before you continue. Only names on that list can be detected, so please check the rest yourself.
+          Client, company and project names must not appear in a profile; names from our client list are marked in red.
         </span>
       </p>
     </div>

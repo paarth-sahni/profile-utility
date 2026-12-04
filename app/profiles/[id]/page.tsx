@@ -6,6 +6,7 @@ import MarkPrimaryButton, { PrimaryBadge } from "@/components/MarkPrimaryButton"
 import ProfileViewLayout from "@/components/ProfileViewLayout";
 import SavedProfileDocument from "@/components/SavedProfileDocument";
 import { getMyProfile, getVersion } from "@/lib/db/profiles";
+import { versionName } from "@/lib/versionLabel";
 
 export const metadata: Metadata = { title: "Profile — Profile Generator" };
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ const fmt = (iso: string) =>
 
 /**
  * One of my own profiles, laid out like every profile page (components/ProfileViewLayout.tsx): the document from the top, the
- * person's name in a rail that stays in view (with "Open latest in editor" and the version history under it), "← My Profiles" at
+ * person's name in a rail that stays in view (with "Open in editor" (the latest version) and the version history under it), "← My Profiles" at
  * the top left, and Download PDF in the dock at the bottom right (it downloads the version shown, the latest).
  */
 export default async function ProfileDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -44,7 +45,7 @@ export default async function ProfileDetailPage({ params }: { params: Promise<{ 
               href={`${home}?version=${latestVersionId}`}
               className="block bg-brand-500 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm hover:bg-brand-600"
             >
-              Open latest in editor
+              Open in editor
             </Link>
           )}
           <section aria-labelledby="version-history">
@@ -58,8 +59,7 @@ export default async function ProfileDetailPage({ params }: { params: Promise<{ 
                   <li key={v.id} className="border border-gray-200 bg-white p-4 shadow-sm">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-medium text-ink-dark">
-                        v{v.versionNo}
-                        {v.label ? ` · ${v.label}` : ""}
+                        {versionName(v.versionNo)}
                       </p>
                       {v.kind === "role_specific" && <span className="shrink-0 bg-brand-50 px-2 py-0.5 text-xs text-brand-700">Role-specific</span>}
                     </div>

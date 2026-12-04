@@ -67,11 +67,11 @@ export default function LoginCard({ next, initialError }: { next: string; initia
           type="button"
           onClick={signInWithGoogle}
           disabled={busy}
-          className="mt-5 flex w-full items-center justify-center gap-3 bg-brand-500 px-4 py-3 text-base font-medium text-white transition-colors hover:bg-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-70"
+          className="mt-5 flex w-full items-center justify-center gap-3 border border-gray-300 bg-white px-4 py-3 text-base font-medium text-ink-dark transition-colors hover:border-gray-400 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-70"
         >
           {busy ? (
             <>
-              <span className="h-5 w-5 animate-spin border-2 border-white/40 border-t-white" aria-hidden />
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-ink-dark" aria-hidden />
               Redirecting to Google…
             </>
           ) : (

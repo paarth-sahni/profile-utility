@@ -44,7 +44,7 @@ export default async function AdminCompliancePage() {
   return (
     <div className="w-full text-ink">
       <PageHero title="Client-name registry" subtitle="Synchronised from the InfoBeans Client List. Profiles may not name a registered client." compact />
-      <main className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-10 pt-5">
+      <main className="page-container space-y-6 pb-10 pt-5">
         {!overview ? (
           <p className="border border-brand-200 bg-brand-50 p-4 text-sm text-brand-700">
             We could not read the registry. Check that the compliance database migrations were applied, then reload.

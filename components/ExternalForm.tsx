@@ -61,9 +61,9 @@ export default function ExternalForm({
     <Accordion expandTick={expandTick}>
       <Section title="Profile" defaultOpen invalid={hasErrorUnder(fe, "name", "jobTitle", "experienceSummary", "overview", "specialization")}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Name" {...mk("name")} value={data.name} onChange={(v) => set("name", v)} />
-          <Field label="Job title" {...mk("jobTitle")} value={data.jobTitle} onChange={(v) => set("jobTitle", v)} />
-          <Field label="Experience summary" {...mk("experienceSummary")} value={data.experienceSummary} onChange={(v) => set("experienceSummary", v)} />
+          <Field label="Name" required {...mk("name")} value={data.name} onChange={(v) => set("name", v)} />
+          <Field label="Job title" required {...mk("jobTitle")} value={data.jobTitle} onChange={(v) => set("jobTitle", v)} />
+          <Field label="Experience summary" required {...mk("experienceSummary")} value={data.experienceSummary} onChange={(v) => set("experienceSummary", v)} />
           <Field
             label="Specialization"
             {...mk("specialization")}
@@ -74,18 +74,18 @@ export default function ExternalForm({
             hint={`Max 5 words · ${wordCount(data.specialization)} used`}
           />
         </div>
-        <AreaField label="Overview" {...mk("overview")} value={data.overview} onChange={(v) => set("overview", v)} />
+        <AreaField label="Overview" required {...mk("overview")} value={data.overview} onChange={(v) => set("overview", v)} />
       </Section>
 
       <Section title="Education & Training" invalid={hasErrorUnder(fe, "education")}>
         <p className="text-xs text-ink-light">Highest qualification only — the profile carries a single education entry.</p>
         <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
-          <Field label="Year" {...mk("education.0.year")} value={data.education[0].year} onChange={(v) => set("education", [{ ...data.education[0], year: v }])} />
-          <Field label="Qualification" {...mk("education.0.qualification")} value={data.education[0].qualification} onChange={(v) => set("education", [{ ...data.education[0], qualification: v }])} />
+          <Field label="Year" required {...mk("education.0.year")} value={data.education[0].year} onChange={(v) => set("education", [{ ...data.education[0], year: v }])} />
+          <Field label="Qualification" required {...mk("education.0.qualification")} value={data.education[0].qualification} onChange={(v) => set("education", [{ ...data.education[0], qualification: v }])} />
         </div>
       </Section>
 
-      <Section title="Skills" invalid={hasErrorUnder(fe, "skills")}>
+      <Section title="Skills" required invalid={hasErrorUnder(fe, "skills")}>
         <TagInput items={data.skills} itemError={tagError("skills")} onChange={(v) => set("skills", v)} placeholder="e.g. Java, React, SQL" error={fe["skills"]} />
       </Section>
 
@@ -140,19 +140,18 @@ export default function ExternalForm({
                 }}
               >
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Project Name" {...mk(`projects.${i}.client`)} value={p.client} onChange={(v) => setP({ client: v })} />
+                  <Field label="Project Name" required {...mk(`projects.${i}.client`)} value={p.client} onChange={(v) => setP({ client: v })} />
                   <Field label="Duration" optional {...mk(`projects.${i}.duration`)} value={p.duration} onChange={(v) => setP({ duration: v })} />
                   <Field label="Team size" optional {...mk(`projects.${i}.teamSize`)} value={p.teamSize} onChange={(v) => setP({ teamSize: v })} />
                 </div>
                 <Field label="Role" optional {...mk(`projects.${i}.role`)} value={p.role} onChange={(v) => setP({ role: v })} />
-                <AreaField label="Project Description" optional {...mk(`projects.${i}.description`)} value={p.description} onChange={(v) => setP({ description: v })} />
+                <AreaField label="Project Description" {...mk(`projects.${i}.description`)} value={p.description} onChange={(v) => setP({ description: v })} />
                 <StringListEditor
-                  label="Responsibilities (bullets)"
+                  label="Responsibilities (add each one separately)"
                   items={p.responsibilities}
                   marks={listMarks(`projects.${i}.responsibilities`)}
                   onChange={(v) => setP({ responsibilities: v })}
                   addLabel="Add responsibility"
-                  multiline
                 />
               </CollapsibleItemCard>
             );
@@ -200,17 +199,16 @@ export default function ExternalForm({
               }}
             >
               <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="Company Name" {...mk(`experience.${i}.company`)} value={e.company} onChange={(v) => setE({ company: v })} />
+                <Field label="Company Name" required {...mk(`experience.${i}.company`)} value={e.company} onChange={(v) => setE({ company: v })} />
                 <Field label="Role" optional {...mk(`experience.${i}.position`)} value={e.position} onChange={(v) => setE({ position: v })} />
                 <Field label="Duration" optional {...mk(`experience.${i}.duration`)} value={e.duration} onChange={(v) => setE({ duration: v })} />
               </div>
               <StringListEditor
-                label="Responsibilities (bullets)"
+                label="Responsibilities (add each one separately)"
                 items={e.highlights}
                 marks={listMarks(`experience.${i}.highlights`)}
                 onChange={(v) => setE({ highlights: v })}
                 addLabel="Add responsibility"
-                multiline
               />
             </CollapsibleItemCard>
           );
@@ -251,6 +249,7 @@ export default function ExternalForm({
             <p className="text-xs text-ink-light">Printed in the document as this title, then the fields (label and value), then the description.</p>
             <Field
               label="Section title"
+              required
               {...mk(`customSections.${i}.title`)}
               value={s.title}
               onChange={(v) => setS({ title: v })}
@@ -265,7 +264,7 @@ export default function ExternalForm({
               maxLabel={CUSTOM_LABEL_MAX}
               maxValue={CUSTOM_VALUE_MAX}
             />
-            <AreaField label="Description" optional {...mk(`customSections.${i}.description`)} value={s.description} onChange={(v) => setS({ description: v })} />
+            <AreaField label="Description" {...mk(`customSections.${i}.description`)} value={s.description} onChange={(v) => setS({ description: v })} />
           </Section>
         );
       })}

@@ -10,7 +10,7 @@ export const PROFILE_NOT_FOUND = "This profile doesn't exist or you don't have a
 export default function ProfileNotFound() {
   return (
     <div className="w-full text-ink">
-      <main className="mx-auto w-full max-w-6xl px-4 py-16">
+      <main className="page-container py-16">
         <div data-profile-not-found className="border border-dashed border-gray-300 bg-white px-6 py-16 text-center">
           <h1 className="text-lg font-medium text-ink-dark">{PROFILE_NOT_FOUND}</h1>
           <Link

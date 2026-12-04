@@ -30,7 +30,8 @@ export default function InstructionsContent({ audience }: { audience: Audience }
   const showInternal = audience === "internal";
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
+    <main className="page-container py-8">
+      <div className="max-w-3xl space-y-6">
       <Card title="Signing in">
         <ol className="space-y-4">
           <Step n={1} title="Open the Generator">
@@ -252,6 +253,7 @@ export default function InstructionsContent({ audience }: { audience: Audience }
           </li>
         </ul>
       </Card>
+      </div>
     </main>
   );
 }

@@ -16,7 +16,7 @@ import { ConsentError, recordConsent } from "@/lib/consentClient";
 import { resubmitSaved } from "@/lib/resubmit";
 import { UploadError, uploadResume } from "@/lib/extractClient";
 import { hasUnsavedWork } from "@/lib/unsavedGuard";
-import { labelForVersion } from "@/lib/versionLabel";
+import { labelForVersion, versionName } from "@/lib/versionLabel";
 import { useUnsavedChangesWarning } from "@/lib/useUnsavedChangesWarning";
 import { useStepHistory } from "@/lib/useStepHistory";
 import SessionExpiryBanner from "@/components/SessionExpiryBanner";
@@ -681,7 +681,7 @@ export default function ProfileWorkflow({
   const submitNote = (): string | null => {
     if (templateId !== "internal") return null;
     if (savedInfo && lastVersionId && !dirty) {
-      return `This profile is already saved in My Profiles as v${savedInfo.no}${savedInfo.label ? ` (${savedInfo.label})` : ""}. Submit uses that version.`;
+      return `This profile is already saved in My Profiles as ${versionName(savedInfo.no)}. Submit uses that version.`;
     }
     return "Submit saves this profile to My Profiles as a new version.";
   };
@@ -732,23 +732,23 @@ export default function ProfileWorkflow({
 
   return (
     <div className="w-full text-ink">
-      {/* hero — only on the start page; title and subtext are per-audience. The subtext stays on one line on wide
-          screens (font scales with the viewport) and wraps normally on narrow ones. */}
+      {/* hero — only on the start page; title and subtext are per-audience. Inside the shared page container, so the
+          subtext wraps (balanced) rather than running past the page edges. */}
       {step === 0 && (
         <section className="relative overflow-hidden bg-cream">
           {/* soft brand glow behind the title */}
           <div className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 bg-brand-100/70 blur-3xl" aria-hidden />
           <div className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 bg-peach/60 blur-3xl" aria-hidden />
-          <div className="relative mx-auto max-w-[110rem] px-4 pb-[clamp(1.5rem,5vh,3rem)] pt-[clamp(1.5rem,5vh,3rem)] text-center">
+          <div className="page-container relative pb-[clamp(1.5rem,5vh,3rem)] pt-[clamp(1.5rem,5vh,3rem)] text-center">
             <h1 className="text-3xl font-medium tracking-tight text-ink sm:text-4xl lg:text-5xl">Profile Generator</h1>
-            <p className="mx-auto mt-4 text-sm text-ink-light sm:text-base xl:whitespace-nowrap xl:text-[clamp(12px,0.9vw,16px)]">
+            <p className="mx-auto mt-4 max-w-4xl text-balance text-sm text-ink-light sm:text-base">
               {HERO_SUBTEXT[templateId]}
             </p>
           </div>
         </section>
       )}
 
-      <main className="mx-auto max-w-6xl px-4 pb-14 pt-[clamp(1.25rem,4vh,2.5rem)]">
+      <main className="page-container pb-14 pt-[clamp(1.25rem,4vh,2.5rem)]">
         {leaveGuard.pendingHref && (
           <ConfirmDialog
             title="Leave without saving?"
