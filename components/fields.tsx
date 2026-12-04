@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, ReactNode, useContext, useId, useState } from "react";
+import { createContext, ReactNode, useContext, useId, useRef, useState } from "react";
 import { acceptRatingInput } from "@/lib/rating";
 import { isNAValue } from "@/lib/schemas";
 import { addTags, hasOpenBracket, splitTags } from "@/lib/tags";
-import DragHandle from "./reorder";
+import ConfirmButton from "./ConfirmButton";
+import DragHandle, { startReorderDrag } from "./reorder";
 
 /** A comma or a line break ends an item in the tag input. */
 const TAG_SEPARATOR = { test: (v: string) => v.includes(",") || v.includes(String.fromCharCode(10)) || v.includes(String.fromCharCode(13)) };
@@ -523,51 +524,82 @@ export function ListExpandControls({ onAll, what }: { onAll: (open: boolean) => 
 }
 
 /**
- * A card of an item list that collapses to one line: "Project N – name – dates", a "Needs attention" badge when a field in it
- * has a problem, and the move / remove controls. The toggle is a button with aria-expanded and aria-controls; a collapsed
- * body stays in the page, hidden.
+ * A card of an item list that collapses to one line: "Project N – name – dates", the drag handle and a bin button that asks
+ * before removing (components/ConfirmButton.tsx). When a field in it has a problem (a required field, a registered client
+ * name) the card is white with a red outline and a small red tag in the header says what is missing ("Project name
+ * missing"), or "Needs attention" for other problems. The toggle is a button with aria-expanded and aria-controls; a
+ * collapsed body stays in the page, hidden.
  */
 export function CollapsibleItemCard({
   title,
+  itemKind,
+  itemName,
   index,
   length,
   open,
   onToggle,
   needsAttention = false,
+  problems = [],
   onMove,
   onRemove,
   children,
 }: {
   title: string;
+  /** "project" or "employer": the bin's name and the confirmation wording. */
+  itemKind: string;
+  /** The item's own name for the confirmation ("Remove "<name>"..."); empty says "this project". */
+  itemName: string;
   index: number;
   length: number;
   open: boolean;
   onToggle: () => void;
   needsAttention?: boolean;
+  /** Short tags for the header, e.g. ["Project name missing"]. */
+  problems?: string[];
   onMove: (from: number, to: number) => void;
   onRemove: (index: number) => void;
   children: ReactNode;
 }) {
   const bodyId = useId();
+  const name = itemName.trim();
+  const tags = needsAttention ? (problems.length ? problems : ["Needs attention"]) : [];
   return (
-    <div className={`border ${needsAttention ? "border-amber-300 bg-warm" : "border-gray-200 bg-gray-50"}`} data-reorder-item data-item-card={index} data-needs-attention={needsAttention ? "true" : undefined}>
+    <div
+      className={`border ${needsAttention ? "border-brand-500 bg-white ring-1 ring-brand-500" : "border-gray-200 bg-gray-50"}`}
+      data-reorder-item
+      data-item-card={index}
+      data-needs-attention={needsAttention ? "true" : undefined}
+    >
       <div className="flex items-center justify-between gap-3 px-4 py-2.5">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={bodyId}
-          className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-2 py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 text-ink-light transition-transform ${open ? "rotate-90" : ""}`} aria-hidden>
             <polyline points="9 18 15 12 9 6" />
           </svg>
           <span className="min-w-0 truncate text-xs font-semibold text-gray-600">{title}</span>
-          {needsAttention && (
-            <span className="inline-flex shrink-0 items-center rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Needs attention</span>
-          )}
+          {tags.map((t) => (
+            <span key={t} data-problem-tag className="inline-flex shrink-0 items-center bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-300">
+              {t}
+            </span>
+          ))}
         </button>
-        <ItemControls index={index} length={length} label={title.split(" – ")[0]} onMove={onMove} onRemove={onRemove} />
+        <span className="flex shrink-0 items-center gap-0.5">
+          <DragHandle index={index} length={length} onMove={onMove} label={title.split(" – ")[0]} />
+          <ConfirmButton
+            ariaLabel={`Remove ${itemKind}`}
+            title={`Remove this ${itemKind}?`}
+            message={`Are you sure you want to remove ${name ? `“${name}”` : `this ${itemKind}`} from your profile?`}
+            confirmLabel="Yes, remove"
+            disabled={length === 1}
+            onConfirm={() => onRemove(index)}
+            className="p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30 disabled:hover:bg-transparent"
+          />
+        </span>
       </div>
       <div id={bodyId} hidden={!open} className="space-y-3 px-4 pb-4">
         {children}
@@ -592,15 +624,18 @@ export function RemovedSection({ title, onRestore }: { title: string; onRestore:
 }
 
 /**
- * Compact editor for SHORT list items (tools, domains, languages, skills): the items show as removable chips and
- * you type in one box. Enter or a comma adds what you typed; pasting "a, b, c" adds all of them; Backspace in the
- * empty box removes the last chip. The data is still a plain string[].
+ * Compact editor for SHORT list items (tools, domains, languages, certifications, skills): the items show as chips, with a
+ * dashed "+ Add a new <item>" button under them. The button opens a small input: Enter adds what was typed and keeps the
+ * input open for the next one; pasting "a, b, c" adds all of them; blanks and duplicates (any case) are skipped. Escape
+ * closes it and drops what was typed; clicking away closes it and keeps what was typed. Chips are reordered by dragging
+ * (the grip on the left or the chip itself) or with the arrow keys on the grip. The data is still a plain string[].
  */
 export function TagInput({
   label,
   items,
   onChange,
-  placeholder = "Type and press Enter or comma",
+  placeholder = "Type and press Enter",
+  addLabel = "item",
   error,
   itemError,
 }: {
@@ -608,52 +643,54 @@ export function TagInput({
   items: string[];
   onChange: (items: string[]) => void;
   placeholder?: string;
+  /** What one item is called, for the button: "+ Add a new <addLabel>" ("tool", "certificate", ...). */
+  addLabel?: string;
   error?: string;
   /** Problem with the item at this position of `items` (e.g. a registered client name): the chip turns red. */
   itemError?: (index: number) => string | undefined;
 }) {
+  const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
+  // set by Escape, so the blur that may follow as the input goes away does not add the text Escape dropped
+  const dropped = useRef(false);
   const tags = items.map((t) => t.trim()).filter(Boolean);
   // chips skip blank items, so keep each chip's position in `items` to look its problem up
   const chipProblems = items.flatMap((t, idx) => (t.trim() && itemError?.(idx) ? [t.trim()] : []));
 
   const commit = (text: string) => {
-    if (!splitTags(text).length) return;
-    onChange(addTags(tags, text));
+    if (splitTags(text).length) onChange(addTags(tags, text));
+    setDraft("");
+  };
+  const close = () => {
+    setAdding(false);
     setDraft("");
   };
 
   return (
-    <div data-invalid={error || chipProblems.length > 0 ? "true" : undefined}>
+    <div data-invalid={error || chipProblems.length > 0 ? "true" : undefined} data-tag-input>
       {label && <span className="mb-1 block text-xs font-medium text-gray-600">{label}</span>}
-      <div
-        className={`flex flex-wrap items-center gap-1.5 border bg-white px-2 py-1.5 focus-within:border-focus focus-within:ring-1 focus-within:ring-focus ${
-          error || chipProblems.length > 0 ? "border-brand-500 bg-brand-50/40" : "border-gray-300"
-        }`}
-      >
-        {tags.map((t, i) => (
-          <span
-            key={`${t}-${i}`}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs text-ink ring-1 ${
-              chipProblems.includes(t) ? "bg-brand-100 font-semibold text-brand-700 ring-brand-500" : "bg-cream ring-hairline"
-            }`}
-          >
-            {t}
-            <button
-              type="button"
-              aria-label={`Remove ${t}`}
-              onClick={() => onChange(tags.filter((_, j) => j !== i))}
-              className="text-gray-400 transition hover:text-brand-600"
-            >
-              ✕
-            </button>
-          </span>
-        ))}
+      {tags.length > 0 && (
+        <div className={`mb-2 flex flex-wrap items-center gap-1.5 ${error ? "border border-brand-500 bg-brand-50/40 p-1.5" : ""}`}>
+          {tags.map((t, i) => (
+            <Chip
+              key={`${t}-${i}`}
+              text={t}
+              index={i}
+              length={tags.length}
+              problem={chipProblems.includes(t)}
+              onMove={(from, to) => onChange(moveItem(tags, from, to))}
+              onRemove={() => onChange(tags.filter((_, j) => j !== i))}
+            />
+          ))}
+        </div>
+      )}
+      {adding ? (
         <input
           type="text"
+          autoFocus
           value={draft}
-          placeholder={tags.length ? "" : placeholder}
-          aria-label={label ?? "Add item"}
+          placeholder={placeholder}
+          aria-label={`Add a new ${addLabel}`}
           onChange={(e) => {
             const v = e.target.value;
             // a typed or pasted comma / line break finishes the item(s), unless it sits inside an open bracket
@@ -664,14 +701,27 @@ export function TagInput({
             if (e.key === "Enter") {
               e.preventDefault();
               commit(draft);
-            } else if (e.key === "Backspace" && draft === "" && tags.length) {
-              onChange(tags.slice(0, -1));
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              dropped.current = true;
+              close();
             }
           }}
-          onBlur={() => commit(draft)}
-          className="min-w-[8rem] flex-1 border-0 bg-transparent px-1 py-1 text-sm text-ink focus:outline-none"
+          onBlur={() => {
+            if (!dropped.current) commit(draft);
+            setAdding(false);
+          }}
+          className="w-full max-w-xs border border-gray-300 px-2.5 py-1.5 text-sm text-ink focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus"
         />
-      </div>
+      ) : (
+        <AddButton
+          label={`Add a new ${addLabel}`}
+          onClick={() => {
+            dropped.current = false;
+            setAdding(true);
+          }}
+        />
+      )}
       {error && <p className="mt-1 text-xs font-medium text-brand-600">{error}</p>}
       {!error && chipProblems.length > 0 && (
         <p className="mt-1 text-xs font-medium text-brand-600" data-compliance-marks="true">
@@ -679,5 +729,48 @@ export function TagInput({
         </p>
       )}
     </div>
+  );
+}
+
+/** One chip: grip (drag, or arrow keys), the text, and ✕. The chip's body drags too, through its grip. */
+function Chip({
+  text,
+  index,
+  length,
+  problem,
+  onMove,
+  onRemove,
+}: {
+  text: string;
+  index: number;
+  length: number;
+  problem: boolean;
+  onMove: (from: number, to: number) => void;
+  onRemove: () => void;
+}) {
+  const grip = useRef<HTMLSpanElement>(null);
+  const movable = length > 1;
+  return (
+    <span
+      data-reorder-item
+      data-reorder-axis="x"
+      data-chip
+      onPointerDown={(e) => {
+        const handle = grip.current?.querySelector<HTMLElement>("[data-drag-handle]");
+        if (!movable || !handle || (e.target as HTMLElement).closest("button")) return; // the grip and ✕ handle their own presses
+        startReorderDrag(e, handle, onMove, "wrap");
+      }}
+      className={`inline-flex select-none items-center gap-1 py-1 pl-1 pr-2.5 text-xs text-ink ring-1 transition-[scale] ${
+        movable ? "cursor-grab touch-none active:cursor-grabbing" : ""
+      } ${problem ? "bg-brand-100 font-semibold text-brand-700 ring-brand-500" : "bg-cream ring-hairline"}`}
+    >
+      <span ref={grip} className="inline-flex">
+        <DragHandle index={index} length={length} onMove={onMove} label={text} layout="wrap" icon="grip" />
+      </span>
+      {text}
+      <button type="button" aria-label={`Remove ${text}`} onClick={onRemove} className="ml-0.5 text-gray-400 transition hover:text-brand-600">
+        ✕
+      </button>
+    </span>
   );
 }

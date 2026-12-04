@@ -54,3 +54,19 @@ export function hasErrorUnder(byPath: Record<string, string> | undefined, ...pre
   if (!byPath) return false;
   return Object.keys(byPath).some((k) => prefixes.some((p) => k === p || k.startsWith(`${p}.`)));
 }
+
+/** Under an empty required field: "Required" becomes "<Field> is required" ("Project name is required"); other messages stay. */
+export function requiredText(message: string | undefined, fieldLabel: string): string | undefined {
+  if (message === undefined) return undefined;
+  return message === "Required" ? `${fieldLabel} is required` : message;
+}
+
+/**
+ * The tags in a list card's header: one "<Field> missing" for each of `required` (field key -> label, e.g. { title: "Project
+ * name" }) whose problem under `prefix` ("projects.2") is "Required". Other problems get no tag of their own (the card says
+ * "Needs attention").
+ */
+export function missingTags(byPath: Record<string, string> | undefined, prefix: string, required: Record<string, string>): string[] {
+  if (!byPath) return [];
+  return Object.entries(required).flatMap(([key, label]) => (byPath[`${prefix}.${key}`] === "Required" ? [`${label} missing`] : []));
+}

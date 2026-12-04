@@ -131,6 +131,17 @@ body {
 [data-drop="after"] {
   box-shadow: 0 3px 0 0 var(--color-brand-500);
 }
+/* chips (layout="wrap"): the line is drawn left or right of a chip, and a dragged chip is lifted a little */
+[data-reorder-axis="x"][data-drop="before"] {
+  box-shadow: -3px 0 0 0 var(--color-brand-500), 0 0 0 1px var(--color-hairline);
+}
+[data-reorder-axis="x"][data-drop="after"] {
+  box-shadow: 3px 0 0 0 var(--color-brand-500), 0 0 0 1px var(--color-hairline);
+}
+[data-reorder-axis="x"][data-reorder-dragging] {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  scale: 1.04;
+}
 /* a table row cannot carry a shadow of its own, so its cells do */
 tr[data-reorder-dragging] {
   box-shadow: none;

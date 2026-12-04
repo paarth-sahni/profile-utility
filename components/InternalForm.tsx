@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { cleanList, hasContent } from "@/lib/previewModel";
 import { formatYearsExperience, wordCount, type InternalResume } from "@/lib/schemas";
-import { hasErrorUnder } from "@/lib/fieldErrors";
+import { hasErrorUnder, missingTags, requiredText } from "@/lib/fieldErrors";
 import { itemTitle } from "@/lib/collapsibleList";
 import { Accordion, AddButton, AreaField, CollapsibleItemCard, Field, ListExpandControls, RemovedSection, Section, StringListEditor, TagInput, moveItem, type Range } from "./fields";
 import SkillsTable from "./SkillsTable";
@@ -127,6 +127,9 @@ export default function InternalForm({
               <CollapsibleItemCard
                 key={i}
                 title={itemTitle("Project", i, p.title, p.duration)}
+                itemKind="project"
+                itemName={p.title}
+                problems={missingTags(fe, `projects.${i}`, { title: "Project name" })}
                 index={i}
                 length={data.projects.length}
                 open={projectCards.isOpen(i)}
@@ -142,7 +145,7 @@ export default function InternalForm({
                 }}
               >
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Project Name" required {...mk(`projects.${i}.title`)} value={p.title} onChange={(v) => setP({ title: v })} />
+                  <Field label="Project Name" required {...mk(`projects.${i}.title`)} error={requiredText(fe[`projects.${i}.title`], "Project name")} value={p.title} onChange={(v) => setP({ title: v })} />
                   <Field label="Duration" optional {...mk(`projects.${i}.duration`)} value={p.duration} onChange={(v) => setP({ duration: v })} />
                   <Field label="Team size" optional {...mk(`projects.${i}.teamSize`)} value={p.teamSize} onChange={(v) => setP({ teamSize: v })} />
                   <Field label="Role" optional {...mk(`projects.${i}.role`)} value={p.role} onChange={(v) => setP({ role: v })} />
@@ -156,6 +159,7 @@ export default function InternalForm({
                 />
                 <TagInput
                   label="Tools & technologies"
+                  addLabel="tool"
                   items={p.toolsAndTechnologies}
                   itemError={tagError(`projects.${i}.toolsAndTechnologies`)}
                   onChange={(v) => setP({ toolsAndTechnologies: v })}
@@ -182,27 +186,27 @@ export default function InternalForm({
       </Section>
 
       <Section title="Certifications" invalid={hasErrorUnder(fe, "certifications")} empty={cleanList(data.certifications).length === 0}>
-        <TagInput items={data.certifications} itemError={tagError("certifications")} onChange={(v) => set("certifications", v)} placeholder="e.g. PSM I, AWS Cloud Practitioner" />
+        <TagInput addLabel="certificate" items={data.certifications} itemError={tagError("certifications")} onChange={(v) => set("certifications", v)} placeholder="e.g. PSM I, AWS Cloud Practitioner" />
       </Section>
 
       <Section title="Tools" invalid={hasErrorUnder(fe, "tools")} empty={cleanList(data.tools).length === 0}>
-        <TagInput items={data.tools} itemError={tagError("tools")} onChange={(v) => set("tools", v)} placeholder="e.g. Git, Jira, Docker" />
+        <TagInput addLabel="tool" items={data.tools} itemError={tagError("tools")} onChange={(v) => set("tools", v)} placeholder="e.g. Git, Jira, Docker" />
       </Section>
 
       {managerialRemoved ? (
         <RemovedSection title="Managerial Experience" onRestore={restoreManagerial} />
       ) : (
         <Section title="Managerial Experience" invalid={hasErrorUnder(fe, "managerialExperience")} empty={cleanList(data.managerialExperience).length === 0} onRemove={removeManagerial}>
-          <TagInput items={data.managerialExperience} itemError={tagError("managerialExperience")} onChange={(v) => set("managerialExperience", v)} placeholder="e.g. Project Management, Team Building" />
+          <TagInput addLabel="skill area" items={data.managerialExperience} itemError={tagError("managerialExperience")} onChange={(v) => set("managerialExperience", v)} placeholder="e.g. Project Management, Team Building" />
         </Section>
       )}
 
       <Section title="Domains" invalid={hasErrorUnder(fe, "domains")} empty={cleanList(data.domains).length === 0}>
-        <TagInput items={data.domains} itemError={tagError("domains")} onChange={(v) => set("domains", v)} placeholder="e.g. Retail, Fintech" />
+        <TagInput addLabel="domain" items={data.domains} itemError={tagError("domains")} onChange={(v) => set("domains", v)} placeholder="e.g. Retail, Fintech" />
       </Section>
 
       <Section title="Languages" invalid={hasErrorUnder(fe, "languages")} empty={cleanList(data.languages).length === 0}>
-        <TagInput items={data.languages} itemError={tagError("languages")} onChange={(v) => set("languages", v)} placeholder="e.g. English, Hindi" />
+        <TagInput addLabel="language" items={data.languages} itemError={tagError("languages")} onChange={(v) => set("languages", v)} placeholder="e.g. English, Hindi" />
       </Section>
     </Accordion>
   );

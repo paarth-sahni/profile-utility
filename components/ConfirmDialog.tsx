@@ -2,8 +2,8 @@
 
 /**
  * Purpose: the app's branded confirmation dialog (replaces window.confirm). Built on the native <dialog>
- * element opened with showModal(), so the browser provides the focus trap, makes the rest of the page inert,
- * and handles Esc. Esc, a click on the backdrop and the cancel button all choose the SAFE answer (onCancel);
+ * element opened with showModal(), so the browser makes the rest of the page inert and handles Esc; Tab and
+ * Shift+Tab wrap around inside it. Esc, a click on the backdrop and the cancel button all choose the SAFE answer (onCancel);
  * focus starts on that button and returns to where it was when the dialog closes. Render it only while it
  * should be open (mounting opens it, unmounting closes it).
  */
@@ -54,6 +54,21 @@ export default function ConfirmDialog({ title, message, confirmLabel, cancelLabe
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onCancel(); // click on the backdrop
+      }}
+      onKeyDown={(e) => {
+        // Tab and Shift+Tab wrap around inside the dialog (the browser would otherwise move on to its own address bar)
+        if (e.key !== "Tab") return;
+        const focusable = [...e.currentTarget.querySelectorAll<HTMLElement>("button, input, [href], [tabindex]:not([tabindex='-1'])")].filter((el) => !el.hasAttribute("disabled"));
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }}
       className="m-auto w-[min(28rem,calc(100%-2rem))] border border-hairline bg-white p-0 text-ink shadow-lg backdrop:bg-ink/50"
     >

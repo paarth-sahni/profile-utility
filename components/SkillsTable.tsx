@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Purpose: the internal Edit page's skills as a compact table, one row per skill: Skill | Rating | drag handle | remove, with
- * "Add skill" below. The rating follows the same rule as everywhere (above 0, at most 5, one decimal: acceptRatingInput). A
+ * Purpose: the internal Edit page's skills as a compact table, one row per skill: drag handle | Skill * | Rating * | remove,
+ * with "+ Add a new skill" below. The rating follows the same rule as everywhere (above 0, at most 5, one decimal: acceptRatingInput). A
  * row's problems (a required field, a registered client name) show on that row, and the cell is marked data-invalid so "go to
  * the first problem" finds it. Every input has its own name for screen readers ("Skill 3 name", "Skill 3 rating"), and every
  * button says which skill it acts on. After "Add skill" the new row's name box gets the focus.
@@ -47,8 +47,8 @@ export default function SkillsTable({
           <caption className="sr-only">Skills, each with a rating out of 5</caption>
           <thead>
             <tr className="text-left text-xs font-medium text-gray-600">
-              <th scope="col" className="w-8 pb-1 pr-2 font-medium">
-                <span className="sr-only">Number</span>
+              <th scope="col" className="w-8 pb-1 pr-1 font-medium">
+                <span className="sr-only">Reorder</span>
               </th>
               <th scope="col" className="pb-1 pr-2 font-medium">
                 Skill <RequiredMark />
@@ -56,8 +56,8 @@ export default function SkillsTable({
               <th scope="col" className="w-36 pb-1 pr-2 font-medium">
                 Rating <RequiredMark /> <span className="font-normal text-gray-400">(out of 5)</span>
               </th>
-              <th scope="col" className="w-20 pb-1 font-medium">
-                <span className="sr-only">Reorder and remove</span>
+              <th scope="col" className="w-8 pb-1 font-medium">
+                <span className="sr-only">Remove</span>
               </th>
             </tr>
           </thead>
@@ -70,7 +70,9 @@ export default function SkillsTable({
               const ratingErr = rating.error ? `${id}-rating-${i}` : undefined;
               return (
                 <tr key={i} data-skill-row={i} data-reorder-item className="align-top">
-                  <td className="py-1 pr-2 pt-2.5 text-xs text-gray-500">{n}</td>
+                  <td className="py-1 pr-1 pt-1.5">
+                    <DragHandle index={i} length={skills.length} label={`skill ${n}`} onMove={(from, to) => onChange(moveItem(skills, from, to))} />
+                  </td>
                   <td className="py-1 pr-2" data-invalid={name.error ? "true" : undefined}>
                     <input
                       type="text"
@@ -108,7 +110,6 @@ export default function SkillsTable({
                     )}
                   </td>
                   <td className="whitespace-nowrap py-1 pt-1.5">
-                    <DragHandle index={i} length={skills.length} label={`skill ${n}`} onMove={(from, to) => onChange(moveItem(skills, from, to))} />
                     <button type="button" className={`${btn} hover:text-red-600`} aria-label={`Remove skill ${n}`} title="Remove" disabled={skills.length === 1} onClick={() => onChange(skills.filter((_, j) => j !== i))}>
                       ✕
                     </button>
@@ -120,7 +121,7 @@ export default function SkillsTable({
         </table>
       </div>
       <AddButton
-        label="Add skill"
+        label="Add a new skill"
         onClick={() => {
           onChange([...skills, { name: "", rating: "" }]);
           setFocusRow(skills.length);

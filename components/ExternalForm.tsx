@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { cleanList, hasContent } from "@/lib/previewModel";
 import { CUSTOM_LABEL_MAX, CUSTOM_TITLE_MAX, CUSTOM_VALUE_MAX, wordCount, type ExternalResume } from "@/lib/schemas";
-import { hasErrorUnder } from "@/lib/fieldErrors";
+import { hasErrorUnder, missingTags, requiredText } from "@/lib/fieldErrors";
 import { itemTitle } from "@/lib/collapsibleList";
 import { Accordion, AddButton, AreaField, CollapsibleItemCard, Field, FieldPairsEditor, ListExpandControls, RemovedSection, Section, StringListEditor, TagInput, moveItem, type Range } from "./fields";
 import DragHandle from "./reorder";
@@ -86,15 +86,15 @@ export default function ExternalForm({
       </Section>
 
       <Section title="Skills" required invalid={hasErrorUnder(fe, "skills")}>
-        <TagInput items={data.skills} itemError={tagError("skills")} onChange={(v) => set("skills", v)} placeholder="e.g. Java, React, SQL" error={fe["skills"]} />
+        <TagInput addLabel="skill" items={data.skills} itemError={tagError("skills")} onChange={(v) => set("skills", v)} placeholder="e.g. Java, React, SQL" error={fe["skills"]} />
       </Section>
 
       <Section title="Tools" invalid={hasErrorUnder(fe, "tools")} empty={cleanList(data.tools).length === 0}>
-        <TagInput items={data.tools} itemError={tagError("tools")} onChange={(v) => set("tools", v)} placeholder="e.g. Git, Jira, Docker" />
+        <TagInput addLabel="tool" items={data.tools} itemError={tagError("tools")} onChange={(v) => set("tools", v)} placeholder="e.g. Git, Jira, Docker" />
       </Section>
 
       <Section title="Certifications" invalid={hasErrorUnder(fe, "certifications")} empty={cleanList(data.certifications).length === 0}>
-        <TagInput items={data.certifications} itemError={tagError("certifications")} onChange={(v) => set("certifications", v)} placeholder="e.g. PSM I, AWS Cloud Practitioner" />
+        <TagInput addLabel="certificate" items={data.certifications} itemError={tagError("certifications")} onChange={(v) => set("certifications", v)} placeholder="e.g. PSM I, AWS Cloud Practitioner" />
       </Section>
 
       {projectsRemoved ? (
@@ -125,6 +125,9 @@ export default function ExternalForm({
               <CollapsibleItemCard
                 key={i}
                 title={itemTitle("Project", i, p.client, p.duration)}
+                itemKind="project"
+                itemName={p.client}
+                problems={missingTags(fe, `projects.${i}`, { client: "Project name" })}
                 index={i}
                 length={data.projects.length}
                 open={projectCards.isOpen(i)}
@@ -140,7 +143,7 @@ export default function ExternalForm({
                 }}
               >
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Project Name" required {...mk(`projects.${i}.client`)} value={p.client} onChange={(v) => setP({ client: v })} />
+                  <Field label="Project Name" required {...mk(`projects.${i}.client`)} error={requiredText(fe[`projects.${i}.client`], "Project name")} value={p.client} onChange={(v) => setP({ client: v })} />
                   <Field label="Duration" optional {...mk(`projects.${i}.duration`)} value={p.duration} onChange={(v) => setP({ duration: v })} />
                   <Field label="Team size" optional {...mk(`projects.${i}.teamSize`)} value={p.teamSize} onChange={(v) => setP({ teamSize: v })} />
                 </div>
@@ -184,6 +187,9 @@ export default function ExternalForm({
             <CollapsibleItemCard
               key={i}
               title={itemTitle("Employer", i, e.company, e.duration)}
+              itemKind="employer"
+              itemName={e.company}
+              problems={missingTags(fe, `experience.${i}`, { company: "Company name" })}
               index={i}
               length={data.experience.length}
               open={employerCards.isOpen(i)}
@@ -199,7 +205,7 @@ export default function ExternalForm({
               }}
             >
               <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="Company Name" required {...mk(`experience.${i}.company`)} value={e.company} onChange={(v) => setE({ company: v })} />
+                <Field label="Company Name" required {...mk(`experience.${i}.company`)} error={requiredText(fe[`experience.${i}.company`], "Company name")} value={e.company} onChange={(v) => setE({ company: v })} />
                 <Field label="Role" optional {...mk(`experience.${i}.position`)} value={e.position} onChange={(v) => setE({ position: v })} />
                 <Field label="Duration" optional {...mk(`experience.${i}.duration`)} value={e.duration} onChange={(v) => setE({ duration: v })} />
               </div>

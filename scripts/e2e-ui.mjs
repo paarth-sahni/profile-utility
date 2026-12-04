@@ -1123,7 +1123,7 @@ await t.scenario("Edit details: skills are a table, one row per skill, named inp
   await waitFor("!!document.querySelector('[data-skill-row]')", "skills table");
   check("one row per skill with a named name and rating box", await ev(`!!document.querySelector('table input[aria-label="Skill 1 name"]') && !!document.querySelector('table input[aria-label="Skill 1 rating"]')`));
   await t.fillNamed("Skill 1 name", "Fictional Skill A");
-  await click("Add skill");
+  await click("Add a new skill");
   await sleep(300);
   check("Add skill adds row 2 below and puts the focus in its name box", await ev(`document.activeElement?.getAttribute('aria-label') === 'Skill 2 name'`));
   await t.fillNamed("Skill 2 name", "Fictional Skill B");

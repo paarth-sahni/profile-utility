@@ -27,3 +27,32 @@ export function keyboardTarget(index: number, length: number, key: string): numb
   const to = key === "ArrowUp" ? index - 1 : key === "ArrowDown" ? index + 1 : key === "Home" ? 0 : key === "End" ? length - 1 : index;
   return to === index || to < 0 || to >= length ? null : to;
 }
+
+/** An item's box in page coordinates (for items that wrap onto several rows, such as chips). */
+export interface ItemBox {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/**
+ * The landing index for items laid out left to right in rows that wrap (chips). An item comes before the pointer when its
+ * row is above the pointer, or when it is on the pointer's row and its horizontal middle is left of the pointer. `boxes`
+ * are ALL items (the dragged one included) in their original layout, in list order.
+ */
+export function dropIndexWrapped(boxes: readonly ItemBox[], from: number, pointerX: number, pointerY: number): number {
+  let to = 0;
+  boxes.forEach((b, i) => {
+    if (i === from) return;
+    const before = b.bottom <= pointerY ? true : b.top > pointerY ? false : (b.left + b.right) / 2 < pointerX;
+    if (before) to++;
+  });
+  return to;
+}
+
+/** For chips the arrow keys work both ways: Left / Up move an item back one place, Right / Down forward one place. */
+export function keyboardTargetWrapped(index: number, length: number, key: string): number | null {
+  const normal = key === "ArrowLeft" ? "ArrowUp" : key === "ArrowRight" ? "ArrowDown" : key;
+  return keyboardTarget(index, length, normal);
+}
