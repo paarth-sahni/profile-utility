@@ -45,10 +45,15 @@ function serverFileName(res: Response): string | null {
  * an IB code; savePdf uses that name), or a plain Blob when it sent none. With `consent: "download"` the server also records
  * the download consent. `versionId`: a saved version, so the server names the file after that profile's owner.
  */
-export async function fetchProfilePdf(template: TemplateId, data: ResumeData, options: { consent?: "download"; versionId?: string } = {}): Promise<Blob> {
+export async function fetchProfilePdf(
+  template: TemplateId,
+  data: ResumeData,
+  options: { consent?: "download"; versionId?: string; purpose?: "pageBreaks" } = {},
+): Promise<Blob> {
   let res: Response;
   try {
-    res = await fetch(`${BASE}/api/pdf`, {
+    // "Show page breaks" asks with ?purpose=pageBreaks: its own rate limit and a server cache, never a consent row
+    res = await fetch(`${BASE}/api/pdf${options.purpose ? `?purpose=${options.purpose}` : ""}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

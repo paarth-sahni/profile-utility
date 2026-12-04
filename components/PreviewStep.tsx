@@ -24,6 +24,8 @@ import InternalPreviewEditor from "@/components/InternalPreviewEditor";
 import { PRIMARY_EXPLANATION } from "@/components/MarkPrimaryButton";
 import PdfPreview from "@/components/PdfPreview";
 import { usePreviewPdf, type PreviewPdf } from "@/components/usePreviewPdf";
+import { readPdfColumns } from "@/lib/pdfColumns";
+import { mapPageBreaks, printedBlocks, type PageMap } from "@/lib/pdfPageMap";
 import type { PdfComplianceMatch, PdfFieldIssue } from "@/lib/pdfClient";
 import type { PreviewLayout } from "@/lib/previewEdit";
 import type { ConsentAction } from "@/lib/consent";
@@ -137,6 +139,10 @@ export default function PreviewStep({
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [submitted, setSubmitted] = useState<SubmittedVersion | null>(null);
   const [makePrimary, setMakePrimary] = useState(false);
+  // "Show page breaks": the PDF's pages mapped onto the editable view, for the text they were made from
+  const [pageBreaks, setPageBreaks] = useState<
+    { status: "idle" } | { status: "loading" } | { status: "ready"; map: PageMap; forData: ResumeData } | { status: "none"; message: string }
+  >({ status: "idle" });
   const primaryLocked = primaryChoice === "already" || primaryChoice === "first";
   const lockedReason =
     primaryChoice === "already" ? "This is already your primary profile" : primaryChoice === "first" ? "This will be your primary profile" : null;
@@ -236,6 +242,35 @@ export default function PreviewStep({
     else if (out.status === "ready") setSeenFor(out.forData);
   };
 
+  /**
+   * Editable: splits the view into the PDF's pages. Uses the PDF already built for this text (View PDF) or builds one
+   * (?purpose=pageBreaks: no consent, its own rate limit, cached on the server), reads where its pages start and maps that
+   * onto the fields. When the text cannot be matched exactly, no dividers are shown (never wrong ones).
+   */
+  const showPageBreaks = async () => {
+    if (!edit || busy || pageBreaks.status === "loading" || !requireNoProblems()) return;
+    setMessage(null);
+    setPageBreaks({ status: "loading" });
+    const current = pdf.status === "ready" && !outOfDate ? pdf : await build(data, { purpose: "pageBreaks" });
+    if (current.status !== "ready") {
+      if (current.status === "error") reportFailure(current);
+      setPageBreaks({ status: "none", message: current.status === "error" ? current.message : "We could not build the PDF." });
+      return;
+    }
+    try {
+      const pages = await readPdfColumns(new Uint8Array(await current.blob.arrayBuffer()));
+      const map = mapPageBreaks(printedBlocks(edit.layout, current.forData as InternalResume), pages);
+      setPageBreaks(
+        map
+          ? { status: "ready", map, forData: current.forData }
+          : { status: "none", message: "The page breaks could not be matched to the text exactly, so none are shown. View PDF shows the pages." },
+      );
+    } catch {
+      console.error("[preview] could not read the PDF's pages");
+      setPageBreaks({ status: "none", message: "We could not read the PDF's pages. View PDF shows them." });
+    }
+  };
+
   /** Writes the consent to the audit log. Throws (after reporting an ended session) if that did not work. */
   const record = async (action: ConsentAction): Promise<void> => {
     try {
@@ -307,7 +342,7 @@ export default function PreviewStep({
         <h2 className="text-lg font-medium text-ink-dark">{onSubmit ? "Preview & Submit" : "Preview"}</h2>
         <p className="mt-1 text-sm text-ink-light">
           {edit
-            ? "Check your profile and correct the text if needed. View PDF shows the exact file, with its page breaks; then confirm below."
+            ? "Check your profile and correct the text if needed. Show page breaks splits it into the PDF's pages, and View PDF shows the exact file; then confirm below."
             : "This is the exact PDF that will be downloaded. Check it, then confirm below."}
         </p>
       </div>
@@ -321,6 +356,7 @@ export default function PreviewStep({
             onEdit={onEdit}
             errors={edit.errors}
             highlights={edit.highlights}
+            pages={pageBreaks.status === "ready" ? { map: pageBreaks.map, stale: pageBreaks.forData !== data } : null}
           />
           <dialog
             ref={viewer}
@@ -393,9 +429,25 @@ export default function PreviewStep({
 
       {edit && (
         <div className="flex flex-col items-start gap-2">
-          <button type="button" onClick={() => void viewPdf()} disabled={busy !== null} className={primary} data-view-pdf>
-            View PDF before you submit
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => void viewPdf()} disabled={busy !== null} className={primary} data-view-pdf>
+              View PDF before you submit
+            </button>
+            <button
+              type="button"
+              onClick={() => void showPageBreaks()}
+              disabled={busy !== null || pageBreaks.status === "loading"}
+              className={outline}
+              data-show-page-breaks
+            >
+              {pageBreaks.status === "loading" ? "Finding page breaks…" : "Show page breaks"}
+            </button>
+          </div>
+          {pageBreaks.status === "none" && (
+            <p role="status" className="text-sm text-ink-light" data-page-breaks-none>
+              {pageBreaks.message}
+            </p>
+          )}
           {!pdfSeen && (
             <p id={pdfHintId} className="text-sm text-ink-light" data-pdf-needed>
               {seenFor === null ? "View the PDF first: Download PDF and Submit are available once you have seen it." : "View the PDF of your latest changes first"}

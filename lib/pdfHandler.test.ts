@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { gateResponse } from "./compliance/gate";
 import { buildMatcher } from "./compliance/match";
 import { RegistryUnavailableError } from "./compliance/registryCache";
-import { PDF_RATE_MESSAGE, handlePdfPost, type PdfDeps } from "./pdfHandler";
+import { PdfCache } from "./pdfCache";
+import { PDF_RATE_MESSAGE, PREVIEW_RATE_MESSAGE, handlePdfPost, type PdfDeps } from "./pdfHandler";
 import type { ExternalResume, InternalResume } from "./schemas";
 
 // Fictional names only.
@@ -28,6 +29,8 @@ function setup(over: Partial<PdfDeps> = {}) {
   const deps: PdfDeps = {
     getUserId: async () => "user-1",
     allow: () => true,
+    allowPreview: () => true,
+    previewCache: new PdfCache(),
     gate: async (template, data) => (calls.push("gate"), gateResponse(template, data, { mode: "on", getMatcher: async () => matcher })),
     render: async () => (calls.push("render"), new Uint8Array([37, 80, 68, 70])),
     recordDownloadConsent: async (userId, template) => void calls.push(`consent:${userId}:${template}`),
@@ -152,4 +155,42 @@ test("a versionId that is not a version id is a bad request (before anything run
   const res = await handlePdfPost(request({ template: "internal", data: INTERNAL, versionId: "../x" }), deps);
   assert.equal(res.status, 400);
   assert.deepEqual(calls, []);
+});
+
+const pagesRequest = (body: unknown, purpose = "pageBreaks") => new Request(`http://test/api/pdf?purpose=${purpose}`, { method: "POST", body: JSON.stringify(body) });
+
+test("Show page breaks: the same checks, never a consent row, and its own rate limit", async () => {
+  const { deps, calls } = setup({ allow: () => false });
+  const res = await handlePdfPost(pagesRequest({ template: "internal", data: INTERNAL }), deps);
+  assert.equal(res.status, 200, "the PDF limit does not apply to page breaks");
+  assert.deepEqual(calls, ["gate", "render"]);
+  const limited = await handlePdfPost(pagesRequest({ template: "internal", data: INTERNAL }), setup({ allowPreview: () => false }).deps);
+  assert.equal(limited.status, 429);
+  assert.equal(((await limited.json()) as { error: { message: string } }).error.message, PREVIEW_RATE_MESSAGE);
+});
+
+test("Show page breaks with a consent is a 400 (nothing rendered, nothing recorded); an unknown purpose is a 400", async () => {
+  const { deps, calls } = setup();
+  assert.equal((await handlePdfPost(pagesRequest({ template: "internal", data: INTERNAL, consent: DOWNLOAD }), deps)).status, 400);
+  assert.equal((await handlePdfPost(pagesRequest({ template: "internal", data: INTERNAL }, "other"), deps)).status, 400);
+  assert.deepEqual(calls, []);
+});
+
+test("Show page breaks: unchanged text comes from the cache (no second conversion); changed text, or a download, is made fresh", async () => {
+  const { deps, calls } = setup();
+  await handlePdfPost(pagesRequest({ template: "internal", data: INTERNAL }), deps);
+  const again = await handlePdfPost(pagesRequest({ template: "internal", data: INTERNAL }), deps);
+  assert.equal(again.status, 200);
+  assert.deepEqual(calls, ["gate", "render", "gate"], "the gate still runs; the PDF comes from the cache");
+  await handlePdfPost(pagesRequest({ template: "internal", data: { ...INTERNAL, overview: "Built a claims platform, quickly." } }), deps);
+  await handlePdfPost(request({ template: "internal", data: INTERNAL, consent: DOWNLOAD }), deps);
+  assert.deepEqual(calls.slice(3), ["gate", "render", "gate", "render", "consent:user-1:internal"]);
+});
+
+test("Show page breaks: a profile naming a registered client is refused like any other PDF (422, nothing cached)", async () => {
+  const cache = new PdfCache();
+  const { deps } = setup({ previewCache: cache });
+  const res = await handlePdfPost(pagesRequest({ template: "internal", data: { ...INTERNAL, name: "Example Client One" } }), deps);
+  assert.equal(res.status, 422);
+  assert.equal(cache.size, 0);
 });

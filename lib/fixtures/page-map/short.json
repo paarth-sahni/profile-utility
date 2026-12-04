@@ -1,0 +1,48 @@
+{
+ "data": {
+  "name": "Testy McSample",
+  "jobTitle": "Senior Software Engineer",
+  "experienceSummary": "8+ Years of Industry Experience",
+  "specialization": "Java and cloud platforms",
+  "overview": "A fictional engineer used only for tests.",
+  "education": [
+   {
+    "year": "2014",
+    "qualification": "B.E. Computer Science"
+   }
+  ],
+  "projects": [],
+  "skills": [
+   {
+    "name": "Java",
+    "rating": "4.5"
+   }
+  ],
+  "certifications": [],
+  "tools": [],
+  "managerialExperience": [],
+  "domains": [],
+  "languages": []
+ },
+ "pages": [
+  {
+   "main": [
+    "Testy McSample",
+    "Senior Software Engineer",
+    "8+ Years of Industry Experience",
+    "Java and cloud platforms",
+    "Overview",
+    "A fictional engineer used only for tests.",
+    "Education & Training",
+    "2014",
+    "B.E. Computer Science"
+   ],
+   "side": [
+    "A PROUD MEMBER OF",
+    "Skills",
+    "Java",
+    "(4.5/5)"
+   ]
+  }
+ ]
+}

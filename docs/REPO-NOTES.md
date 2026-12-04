@@ -59,6 +59,12 @@ RPCs `save_profile_version`, `submit_profile_version`, `set_primary_profile`; se
 
 ## 4. Recent changes (newest first)
 
+- **2026-12-04** Show page breaks on Preview & Submit (internal, branch `feat/preview-page-breaks`): on demand, builds the real
+  PDF once (`/api/pdf?purpose=pageBreaks`: own rate limit, small in-memory cache, never a consent row), reads each page's
+  columns (`lib/pdfColumns.ts`) and maps them onto the editable view (`lib/pdfPageMap.ts`): one sheet per PDF page with a
+  dashed "Page break · Page N starts here". The text must match the PDF exactly, or no dividers are shown. After an edit the
+  dividers grey out until clicked again. Fixtures from real PDFs: `scripts/page-map-fixtures.mts` (re-run after a template change).
+
 - **2026-12-04** UI polish (branch `feat/ui-polish`):
   - **Delete:** owners delete their own profile or a version (My Profiles, the profile page) through `delete_own_profile` /
     `delete_own_version` (migration `20261204120000_owner_deletes.sql`: SECURITY DEFINER, owner = `auth.uid()`, everyone else

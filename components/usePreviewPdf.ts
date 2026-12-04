@@ -53,7 +53,7 @@ export function usePreviewPdf(template: TemplateId, data: ResumeData, { auto }: 
 
   /** Builds the PDF of `d` now; resolves with the Blob (also kept as the ready PDF) or the error state (also kept). */
   const build = useCallback(
-    async (d: ResumeData, options: { consent?: "download" } = {}): Promise<PreviewPdf> => {
+    async (d: ResumeData, options: { consent?: "download"; purpose?: "pageBreaks" } = {}): Promise<PreviewPdf> => {
       const mine = ++seq.current;
       setPdf({ status: "loading" });
       try {

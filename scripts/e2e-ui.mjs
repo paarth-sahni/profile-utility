@@ -6,6 +6,7 @@
  * The Google checks need NEXT_PUBLIC_GOOGLE_CLIENT_ID set (any value) in .env.local when `npm run dev` starts;
  * without it they are skipped.
  */
+import { readFileSync } from "node:fs";
 import { startHarness } from "./e2e-lib.mjs";
 
 const t = await startHarness("e2e-ui");
@@ -573,7 +574,7 @@ await t.scenario("Preview & Submit (internal): edit the text, View PDF, consent 
   check("the editable view shows the section headings as real headings (Overview, Education & Training, Skills)", ["Overview", "Education & Training", "Skills"].every((h) => view.headings.includes(h)), JSON.stringify(view.headings));
   check("each value is a real input / textarea with a clear name", JSON.stringify(view.fields) === JSON.stringify([["overview", "TEXTAREA", "Overview"], ["education.0.year", "INPUT", "Education, year"], ["education.0.qualification", "TEXTAREA", "Education, qualification"], ["skills.0.name", "TEXTAREA", "Skill 1, name"], ["skills.0.rating", "INPUT", "Skill 1, rating"]]), JSON.stringify(view.fields));
   check("the header (name, job title) is shown but not editable", view.text.includes("E2E Preview Person") && view.text.includes("Engineer") && !view.fields.some(([p]) => ["name", "jobTitle"].includes(p)));
-  check("the view says page breaks are in View PDF and draws no PDF until asked", view.text.includes("Page breaks: View PDF") && !view.pdf);
+  check("the view points to Show page breaks and draws no PDF until asked", view.text.includes("Show page breaks splits this view into the PDF's pages") && !view.pdf);
   const body = await bodyText();
   check("the buttons are there: Back to edit, View PDF, Download PDF, Submit (no DOCX)", ["← Back to edit", "View PDF", "Download PDF", "Submit"].every((x) => body.includes(x)) && !body.includes("DOCX"));
   check("the consent checkbox has the agreed wording and starts unticked", body.includes("I confirm the information in this profile is accurate and may be shared") && (await ev(`${consentBox}.checked`)) === false);
@@ -1173,6 +1174,53 @@ await t.scenario("Teams data (mock): /profile/<ib_code> and the Profile Hub team
   check("manager: All team members, filtered by delivery unit", beta === "IB9005,,IB9008,IB9004", beta);
   await goto("/profile/IB9004");
   check("manager: opens anyone's primary profile", (await linkState()) === "ok");
+});
+
+await t.scenario("Show page breaks (internal Preview): one sheet per PDF page, breaks matching the real PDF, greyed after an edit", async () => {
+  await signIn("member");
+  await goto("/internal");
+  // a long fictional profile (the same one as lib/fixtures/page-map/long.json: several pages, a page starting inside a description)
+  const { data: long } = JSON.parse(readFileSync(new URL("../lib/fixtures/page-map/long.json", import.meta.url), "utf8"));
+  const saved = await saveProfile({ ...long, name: "E2E Page Breaks" });
+  await goto(`/internal?version=${saved.versionId}`);
+  await waitFor("[...document.querySelectorAll('label textarea')].some(i=>Object.keys(i).some(k=>k.startsWith('__reactProps')))", "hydrated edit form");
+  await click("Preview & Submit →");
+  await waitFor("!!document.querySelector('[data-preview-editor]')", "editable preview");
+  check("one continuous sheet and a 'Show page breaks' button before asking", !(await ev("!!document.querySelector('[data-page-sheets]')")) && (await ev("document.querySelector('[data-show-page-breaks]')?.textContent.trim()")) === "Show page breaks");
+
+  const pdfCalls = () => toApp.filter((r) => new URL(r.url).pathname === "/api/pdf");
+  const before = pdfCalls().length;
+  await click("Show page breaks");
+  await waitFor("!!document.querySelector('[data-page-sheets]') || !!document.querySelector('[data-page-breaks-none]')", "page breaks", 60000);
+  const asked = pdfCalls().slice(before);
+  check("one PDF request, marked purpose=pageBreaks and without a consent", asked.length === 1 && asked[0].url.includes("purpose=pageBreaks") && !asked[0].body.includes("consent"), JSON.stringify(asked.map((r) => r.url)));
+  const view = JSON.parse(await ev(`JSON.stringify({sheets:document.querySelectorAll('[data-page-sheet]').length, dividers:[...document.querySelectorAll('[data-page-break]')].map(d=>d.textContent.trim()), none:document.querySelector('[data-page-breaks-none]')?.textContent??null})`));
+  check("the view is split into sheets with 'Page break · Page N starts here' between them", view.sheets >= 3 && JSON.stringify(view.dividers) === JSON.stringify(Array.from({ length: view.sheets - 1 }, (_, i) => `Page break · Page ${i + 2} starts here`)), JSON.stringify(view));
+
+  // View PDF reuses that PDF (no new request) and has the same number of pages
+  await click("View PDF before you submit");
+  await waitFor("!!document.querySelector('dialog[open] [data-pdf-preview=ready]')", "PDF in the dialog", 60000);
+  check("View PDF reuses the page-breaks PDF for unchanged text (no new request)", pdfCalls().length === before + 1, String(pdfCalls().length - before));
+  const pdfPages = JSON.parse(await ev("JSON.stringify([...document.querySelectorAll('dialog[open] [data-pdf-text] p')].map(p=>p.textContent))"));
+  check("as many sheets as PDF pages", pdfPages.length === view.sheets, String(pdfPages.length));
+
+  // each sheet's first field (main column and sidebar) is printed at the top of that PDF page
+  const squash = (x) => x.normalize("NFKC").replace(/[‐-―−]/g, "-").replace(/[•\s]/g, "");
+  const firsts = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('[data-page-sheet]')].map(s=>[...s.querySelectorAll('[data-edit-path]')].slice(0,1).map(f=>f.value ?? f.textContent)[0] ?? ''))`));
+  const misplaced = firsts.map((text, i) => ({ page: i + 1, text })).filter(({ page, text }) => page > 1 && text && !squash(pdfPages[page - 1]).replace(/^Page\d+:/, "").includes(squash(text).slice(0, 40)));
+  check("each sheet's first field is on that page of the real PDF", misplaced.length === 0, JSON.stringify(misplaced));
+  const inside = JSON.parse(await ev("JSON.stringify([...document.querySelectorAll('[data-page-starts-inside]')].map(n=>({page:+n.dataset.pageStartsInside, text:n.textContent})))"));
+  const snippetOk = inside.every(({ page, text }) => squash(pdfPages[page - 1]).includes(squash(text.replace(/^.*at “/, "").replace(/…”$/, "")).slice(0, 30)));
+  check("a page that starts inside a description is noted there, with the words that start it in the PDF", inside.length === 1 && snippetOk, JSON.stringify(inside));
+  await ev("document.querySelector('dialog[open]')?.close()");
+
+  // an edit greys the dividers out and asks to click again
+  await setPreviewField("projects.0.role", "Senior developer");
+  await sleep(300);
+  check("after an edit: 'Text changed: click Show page breaks to update', dividers greyed", (await ev("document.querySelector('[data-page-breaks-stale-note]')?.textContent.trim()")) === "Text changed: click Show page breaks to update" && (await ev("[...document.querySelectorAll('[data-page-break]')].every(d=>d.className.includes('opacity-60'))")));
+  await click("Show page breaks");
+  await waitFor("!document.querySelector('[data-page-breaks-stale-note]') && !!document.querySelector('[data-page-sheets]')", "page breaks again", 60000);
+  check("Show page breaks again builds a new PDF for the new text and the dividers are current", pdfCalls().length === before + 2);
 });
 
 await t.finish();

@@ -1,0 +1,87 @@
+{
+ "data": {
+  "name": "Testy McSample",
+  "jobTitle": "Senior Software Engineer",
+  "experienceSummary": "8+ Years of Industry Experience",
+  "specialization": "Java and cloud platforms",
+  "overview": "Works on “efficient” financial systems – and writes the specifications.",
+  "education": [
+   {
+    "year": "2014",
+    "qualification": "B.E. Computer Science"
+   }
+  ],
+  "projects": [
+   {
+    "duration": "",
+    "title": "Sample Project 1",
+    "toolsAndTechnologies": [
+     "Java",
+     "Spring Boot",
+     "PostgreSQL"
+    ],
+    "teamSize": "4",
+    "role": "Developer",
+    "projectLink": "NDA",
+    "description": "The firm’s office suite — a fictional example.",
+    "responsibilities": [
+     "Responsibility 1 of project 1, kept short",
+     "Responsibility 2 of project 1, kept short"
+    ]
+   }
+  ],
+  "skills": [
+   {
+    "name": "SQL",
+    "rating": ""
+   },
+   {
+    "name": "Java",
+    "rating": "4"
+   }
+  ],
+  "certifications": [],
+  "tools": [],
+  "managerialExperience": [],
+  "domains": [],
+  "languages": []
+ },
+ "pages": [
+  {
+   "main": [
+    "Testy McSample",
+    "Senior Software Engineer",
+    "8+ Years of Industry Experience",
+    "Java and cloud platforms",
+    "Overview",
+    "Works on “efficient” financial systems – and writes the",
+    "specifications.",
+    "Education & Training",
+    "2014",
+    "B.E. Computer Science",
+    "Projects",
+    "Project 1",
+    "Sample Project 1",
+    "Tools & Technologies",
+    "Java, Spring Boot, PostgreSQL",
+    "Team Size",
+    "4",
+    "Role",
+    "Developer",
+    "Project Link",
+    "NDA",
+    "The firm’s office suite — a fictional example.",
+    "• Responsibility 1 of project 1, kept short",
+    "• Responsibility 2 of project 1, kept short"
+   ],
+   "side": [
+    "A PROUD MEMBER OF",
+    "Skills",
+    "SQL",
+    "(/5)",
+    "Java",
+    "(4/5)"
+   ]
+  }
+ ]
+}

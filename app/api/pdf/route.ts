@@ -8,12 +8,14 @@
  * (lib/pdfRender.ts). The request logic and its order are in lib/pdfHandler.ts (tested with fakes); this file wires the
  * real parts. The file name carries the owner's IB code from the Teams data when there is one (lib/pdfOwner.ts; `versionId`
  * names a saved version, whose owner is read with the user's own session). Nothing is stored and no profile content is
- * logged; the response is not cached.
+ * logged; the response is not cached. `?purpose=pageBreaks` ("Show page breaks" on Preview) has its own rate limit and a
+ * small in-memory cache, and never records consent (lib/pdfHandler.ts).
  */
 import { getCurrentUser } from "@/lib/auth";
 import { complianceGate } from "@/lib/compliance/registry";
 import { consentAuditRow } from "@/lib/consent";
-import { PDF_RATE_LIMIT, handlePdfPost } from "@/lib/pdfHandler";
+import { PdfCache } from "@/lib/pdfCache";
+import { PDF_RATE_LIMIT, PREVIEW_RATE_LIMIT, handlePdfPost } from "@/lib/pdfHandler";
 import { versionOwnerEmailForLead } from "@/lib/db/teamProfiles";
 import { ownerIbCodeWith } from "@/lib/pdfOwner";
 import { renderProfilePdf } from "@/lib/pdfRender";
@@ -25,10 +27,15 @@ import { teams } from "@/lib/teamsClient";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** "Show page breaks" PDFs, per server process (lib/pdfCache.ts). */
+const previewCache = new PdfCache();
+
 export async function POST(request: Request) {
   return handlePdfPost(request, {
     getUserId: async () => (await getCurrentUser())?.id ?? null,
     allow: (userId) => allowRequest(`pdf:${userId}`, PDF_RATE_LIMIT.max, PDF_RATE_LIMIT.windowMs),
+    allowPreview: (userId) => allowRequest(`pdf-pages:${userId}`, PREVIEW_RATE_LIMIT.max, PREVIEW_RATE_LIMIT.windowMs),
+    previewCache,
     gate: complianceGate,
     render: renderProfilePdf,
     recordDownloadConsent: async (userId, template) => {
