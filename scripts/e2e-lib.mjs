@@ -186,6 +186,20 @@ export async function startHarness(title) {
     /** Types into the field whose label text is exactly `label` (ignoring "(optional)" and the required "*"), input or textarea. */
     fill: (label, value) =>
       ev(`(()=>{const l=[...document.querySelectorAll('label')].find(l=>(l.querySelector('span')?.textContent??'').replace('(optional)','').replace('*','').trim()===${JSON.stringify(label)}); const i=l?.querySelector('input,textarea'); if(!i) return false; const proto=i.tagName==='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement; Object.getOwnPropertyDescriptor(proto.prototype,'value').set.call(i,${JSON.stringify(value)}); i.dispatchEvent(new Event('input',{bubbles:true})); return true})()`),
+    /**
+     * fill() that makes sure the value stuck: right after a page load React can still be hydrating and put the field back to
+     * its server value, losing the typed text. Fills, waits 300 ms, and checks the field still holds `value`; if not, fills
+     * once more and checks again. Answers false when the field is missing or the value did not stick.
+     */
+    async fillAndConfirm(label, value) {
+      const read = `(()=>{const l=[...document.querySelectorAll('label')].find(l=>(l.querySelector('span')?.textContent??'').replace('(optional)','').replace('*','').trim()===${JSON.stringify(label)}); return l?.querySelector('input,textarea')?.value ?? null})()`;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (!(await h.fill(label, value))) return false;
+        await sleep(300);
+        if ((await ev(read)) === value) return true;
+      }
+      return false;
+    },
     /** Types into the input whose accessible name (aria-label) is exactly `name`, e.g. "Skill 1 rating". */
     fillNamed: (name, value) =>
       ev(`(()=>{const i=document.querySelector('input[aria-label=${JSON.stringify(name)}]'); if(!i) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,${JSON.stringify(value)}); i.dispatchEvent(new Event('input',{bubbles:true})); return true})()`),
@@ -289,6 +303,9 @@ export async function startHarness(title) {
     async finish() {
       try {
         sql(`delete from profiles where candidate_name like 'E2E %'`);
+        // the primary-profile tests move the seed member's primary to a test profile that was just deleted: give it back to the
+        // seed's "Alex Sample" (supabase/seed.sql), so the local database stays in its seed state
+        sql(`update profiles set is_primary = true where candidate_name = 'Alex Sample' and owner_id = (select id from auth.users where email = 'member@example.test') and not exists (select 1 from profiles p where p.owner_id = profiles.owner_id and p.is_primary)`);
         sql(`update auth.users set last_sign_in_at = now() where email like '%@example.test'`);
       } catch {
         /* best effort */

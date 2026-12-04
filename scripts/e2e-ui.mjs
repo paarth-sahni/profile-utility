@@ -965,8 +965,8 @@ await t.scenario("primary profile: first one automatic, the Submit checkbox, Mar
   await goto(`/internal?version=${twoVersion}`);
   // wait until React has hydrated the form, or the typed change is lost and Submit reuses the unchanged version
   await waitFor("[...document.querySelectorAll('label textarea')].some(i=>Object.keys(i).some(k=>k.startsWith('__reactProps')))", "hydrated edit form");
-  await t.fill("Overview", "A changed overview.");
-  await sleep(300);
+  // the hydration check above is not enough on a busy dev server: React can still put the field back to its saved value
+  if (!(await t.fillAndConfirm("Overview", "A changed overview."))) throw new Error('the Overview field did not keep "A changed overview." (missing, or reset while the page was hydrating)');
   await click("Preview & Submit →");
   await waitFor("!!document.querySelector('[data-preview-editor]')", "preview ready");
   check("for a non-primary profile the box is offered unticked", (await choice()) === "choose");
