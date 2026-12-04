@@ -16,7 +16,7 @@ const fmt = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /**
- * One of my own profiles (components/ProfileViewLayout.tsx, panel="right"): "← My Profiles" at the top left, the document as the
+ * One of my own profiles (components/ProfileViewLayout.tsx): "← My Profiles" at the top left, the document as the
  * main column on the left, and on the right a panel that stays in view: the name card (Primary / Mark as primary), "Open in editor"
  * (the latest version), Delete profile, the version history and, last, Download PDF (the version shown, the latest).
  */
@@ -35,7 +35,6 @@ export default async function ProfileDetailPage({ params }: { params: Promise<{ 
     <ProfileViewLayout
       backHref="/profiles"
       backLabel="My Profiles"
-      panel="right"
       name={profile.candidateName}
       role={profile.jobTitle}
       facts={[`${profile.template === "internal" ? "Internal" : "External"} profile · ${profile.versionCount} ${profile.versionCount === 1 ? "version" : "versions"}`]}

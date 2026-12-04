@@ -928,7 +928,7 @@ export default function ProfileWorkflow({
         {/* ---------- STEP 2: edit details ---------- */}
         {step === STEP_REVIEW && data && (
           <div className="animate-fade-up space-y-5">
-            {source === "upload" && extraction && <ExtractionSummary fileName={fileName} />}
+            {source === "upload" && extraction && <ExtractionSummary />}
 
             {templateId === "external" ? (
               <ExternalForm data={data as ExternalResume} onChange={handleFormChange} fieldErrors={fieldErrors} highlights={complianceHighlights} />

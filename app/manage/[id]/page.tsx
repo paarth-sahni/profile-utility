@@ -2,8 +2,8 @@
  * Purpose: /manage/[id] — read-only view of a team member's PRIMARY profile for managers and admins: the InfoBeans
  * document (same as Preview) of its current version, nothing else (no version history, no other profiles: those are a
  * later feature). Any other profile id answers 404. No editing; Download PDF and (for managers / admins) Open in
- * Google Docs, in the fixed action bar at the bottom right, export what is shown. Laid out like every profile page
- * (components/ProfileViewLayout.tsx): the document from the top, the person's name in a rail that stays in view.
+ * Google Docs, at the end of the right-hand panel, export what is shown. Laid out like every profile page
+ * (components/ProfileViewLayout.tsx): the document on the left, the person's name card and the actions in a panel on the right.
  */
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";

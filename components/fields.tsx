@@ -721,7 +721,9 @@ export function TagInput({
             if (!dropped.current) commit(draft);
             setAdding(false);
           }}
-          className="w-full max-w-xs border border-gray-300 px-2.5 py-1.5 text-sm text-ink focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus"
+          // looks like the chips (12px text, their padding, square corners, thin border); 34px tall; at least 220px wide and growing with
+          // what is typed (field-sizing: content) up to the field's width; the usual focus ring
+          className="h-[34px] min-w-[220px] max-w-full border border-hairline bg-white px-2.5 text-xs text-ink [field-sizing:content] placeholder:text-ink-light focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus"
         />
       ) : (
         <AddButton

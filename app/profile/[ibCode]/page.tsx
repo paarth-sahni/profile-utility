@@ -1,6 +1,6 @@
 /**
  * Purpose: /profile/<ib_code>: the link the Teams app uses. Resolves the IB code to an employee through the live Teams data
- * (lib/teamsClient.ts) and shows that person's PRIMARY profile, read-only, with Download PDF in the fixed action bar. Sign-in
+ * (lib/teamsClient.ts) and shows that person's PRIMARY profile, read-only, with Download PDF at the end of the right-hand panel. Sign-in
  * required (proxy.ts sends a signed-out visitor to /login and back here). Who may open whose profile is decided on the server
  * (lib/teamAccess.ts): your own always; anyone's for managers, admins and leads. To a team member, someone else's link and an
  * unknown code look the same ("not available"), so codes cannot be probed. "No profile yet" when the person has no primary
