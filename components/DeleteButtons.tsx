@@ -45,11 +45,15 @@ function useDelete() {
   return { router, busy, message, run };
 }
 
-/** "Delete profile": `variant="icon"` is the bin alone (a card); `"full"` the bin with the words (the profile page). */
-export function DeleteProfileButton({ profileId, variant = "full", onListPage = false }: { profileId: string; variant?: "icon" | "full"; onListPage?: boolean }) {
+/**
+ * "Delete profile": `variant="icon"` is the bin alone (a My Profiles card); `"compact"` is a small bordered "bin + Delete" button
+ * (the profile page, at the right of the name card's top row, as tall as the Primary badge). Its accessible name is always
+ * "Delete profile".
+ */
+export function DeleteProfileButton({ profileId, variant = "compact", onListPage = false }: { profileId: string; variant?: "icon" | "compact"; onListPage?: boolean }) {
   const { router, busy, message, run } = useDelete();
   return (
-    <span className={`relative z-10 flex-col ${variant === "full" ? "flex w-full items-stretch" : "inline-flex items-start"}`} data-delete-profile={profileId}>
+    <span className={`relative z-10 inline-flex flex-col ${variant === "compact" ? "items-end" : "items-start"}`} data-delete-profile={profileId}>
       <ConfirmButton
         ariaLabel="Delete profile"
         title={DELETE_PROFILE_DIALOG.title}
@@ -60,14 +64,20 @@ export function DeleteProfileButton({ profileId, variant = "full", onListPage = 
         className={
           variant === "icon"
             ? "p-1.5 text-gray-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-            : "inline-flex w-full items-center justify-center gap-2 border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-ink transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+            : "inline-flex h-5 items-center gap-1 border border-brand-700/40 bg-white px-1.5 text-xs font-medium leading-none text-brand-700 transition hover:border-brand-700 hover:bg-red-50 disabled:opacity-50"
         }
       >
-        <BinIcon />
-        {variant === "full" && <span>{busy ? "Deleting…" : "Delete profile"}</span>}
+        {variant === "compact" ? (
+          <>
+            <BinIcon size={12} />
+            <span>{busy ? "Deleting…" : "Delete"}</span>
+          </>
+        ) : (
+          <BinIcon />
+        )}
       </ConfirmButton>
       {message && (
-        <span role="alert" className="mt-1 max-w-xs text-xs text-brand-700">
+        <span role="alert" className="mt-1 max-w-xs text-right text-xs text-brand-700">
           {message}
         </span>
       )}

@@ -17,6 +17,7 @@ export default function ProfileViewLayout({
   role,
   facts = [],
   badges,
+  cardAction,
   rail,
   actions,
   history,
@@ -31,6 +32,8 @@ export default function ProfileViewLayout({
   facts?: string[];
   /** Small status items at the top of the name card (the Primary badge, or "Mark as primary" in the same place). */
   badges?: ReactNode;
+  /** A small button at the right end of the name card's top row (the badges' row), e.g. Delete on your own profile. */
+  cardAction?: ReactNode;
   /** More in the panel below the name card: buttons such as Open in editor and Delete profile. */
   rail?: ReactNode;
   /** The buttons at the end of the panel (Download PDF, ...); leave out when there is nothing to export. */
@@ -56,8 +59,13 @@ export default function ProfileViewLayout({
         <div className="contents md:block md:min-h-0 md:overflow-y-auto">
           <aside aria-label="Whose profile this is" className="order-1 mt-4 md:mt-0" data-profile-rail>
             <div className="border border-gray-200 bg-white p-5 shadow-sm">
-              {/* the Primary badge and "Mark as primary" sit in the same place: the top of the card */}
-              {badges && <div className="mb-3 flex min-h-8 flex-wrap items-center gap-2">{badges}</div>}
+              {/* the Primary badge and "Mark as primary" sit in the same place: the top of the card; cardAction at that row's right end */}
+              {(badges || cardAction) && (
+                <div className="mb-3 flex min-h-8 items-start justify-between gap-2">
+                  <div className="flex min-h-8 flex-wrap items-center gap-2">{badges}</div>
+                  {cardAction && <div className="flex min-h-8 shrink-0 items-center">{cardAction}</div>}
+                </div>
+              )}
               <h1 className="break-words text-xl font-medium leading-snug text-ink-dark" data-profile-name>
                 {name}
               </h1>

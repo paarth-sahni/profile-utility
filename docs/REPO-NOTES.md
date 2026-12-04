@@ -64,7 +64,8 @@ RPCs `save_profile_version`, `submit_profile_version`, `set_primary_profile`; se
   94px at 1180, 31px on a 390px phone. Edit details banner at 13px. Every profile page (`/profiles/<id>`, `/manage/<id>`, `/profile/<IB code>`, `ProfileViewLayout`):
   document on the left, one sticky panel on the right (name card, rail, version history, then the actions such as Download PDF);
   on a phone: back, card, document, history, actions bar. Chip "add" input: 34px, chip font, 220px growing with the text
-  (`field-sizing: content`). Edit details banner: one sentence pair, no forced break.
+  (`field-sizing: content`). Edit details banner: one sentence pair, no forced break. On `/profiles/<id>` Delete profile is a small
+  "bin + Delete" button at the right of the name card's top row (`cardAction`), no longer a full-width button.
 
 - **2026-12-04** Show page breaks on Preview & Submit (internal, branch `feat/preview-page-breaks`): on demand, builds the real
   PDF once (`/api/pdf?purpose=pageBreaks`: own rate limit, small in-memory cache, never a consent row), reads each page's

@@ -17,8 +17,8 @@ const fmt = (iso: string) =>
 
 /**
  * One of my own profiles (components/ProfileViewLayout.tsx): "← My Profiles" at the top left, the document as the
- * main column on the left, and on the right a panel that stays in view: the name card (Primary / Mark as primary), "Open in editor"
- * (the latest version), Delete profile, the version history and, last, Download PDF (the version shown, the latest).
+ * main column on the left, and on the right a panel that stays in view: the name card (Primary / Mark as primary, and a small Delete at the
+ * right of that row), "Open in editor" (the latest version), the version history and, last, Download PDF (the version shown, the latest).
  */
 export default async function ProfileDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -39,18 +39,16 @@ export default async function ProfileDetailPage({ params }: { params: Promise<{ 
       role={profile.jobTitle}
       facts={[`${profile.template === "internal" ? "Internal" : "External"} profile · ${profile.versionCount} ${profile.versionCount === 1 ? "version" : "versions"}`]}
       badges={profile.template === "internal" ? (profile.isPrimary ? <PrimaryBadge /> : <MarkPrimaryButton profileId={profile.id} />) : undefined}
+      cardAction={<DeleteProfileButton profileId={profile.id} />}
       rail={
-        <div className="space-y-5">
-          {latestVersionId && (
-            <Link
-              href={`${home}?version=${latestVersionId}`}
-              className="block bg-brand-500 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm hover:bg-brand-600"
-            >
-              Open in editor
-            </Link>
-          )}
-          <DeleteProfileButton profileId={profile.id} />
-        </div>
+        latestVersionId && (
+          <Link
+            href={`${home}?version=${latestVersionId}`}
+            className="block bg-brand-500 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm hover:bg-brand-600"
+          >
+            Open in editor
+          </Link>
+        )
       }
       history={
         <section aria-labelledby="version-history">
