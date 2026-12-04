@@ -8,6 +8,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { SavePayload } from "@/lib/profilePayload";
 import {
+  deleteProfileAs,
+  deleteVersionAs,
   getMyPrimaryProfileIdAs,
   getMyProfileAs,
   getProfileForManagerAs,
@@ -31,6 +33,16 @@ async function ctx(): Promise<DbContext> {
   const user = await getCurrentUser();
   if (!user) throw new Error("UNAUTHENTICATED");
   return { supabase: await createSupabaseServerClient(), userId: user.id };
+}
+
+/** Deletes one of my own profiles with all its versions. */
+export async function deleteProfile(id: string): Promise<void> {
+  return deleteProfileAs(await ctx(), id);
+}
+
+/** Deletes one version of my own profile; the last version takes the profile with it. */
+export async function deleteVersion(profileId: string, versionId: string): Promise<{ profileDeleted: boolean }> {
+  return deleteVersionAs(await ctx(), profileId, versionId);
 }
 
 /** Saves a new immutable version (creating the profile when `payload.profileId` is empty). */

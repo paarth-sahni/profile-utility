@@ -140,6 +140,36 @@ export async function setPrimaryProfileAs({ supabase, userId }: DbContext, id: s
   if (error) throw new Error("SET_PRIMARY_FAILED");
 }
 
+/**
+ * Deletes one of the caller's own profiles with all its versions (delete_own_profile: the database takes the owner from the
+ * session and refuses anyone else, whatever their role). Someone else's id and a made-up one both answer "not found".
+ */
+export async function deleteProfileAs({ supabase }: DbContext, id: string): Promise<void> {
+  if (!uuid.safeParse(id).success) throw new ProfileNotFoundError();
+  const { error } = await supabase.rpc("delete_own_profile", { p_profile_id: id });
+  if (error) {
+    if (error.code === "P0002") throw new ProfileNotFoundError();
+    throw new Error("DELETE_FAILED");
+  }
+}
+
+/**
+ * Deletes one version of the caller's own profile `profileId` (delete_own_version). The last version takes the profile
+ * with it: `profileDeleted` says so. A version of another profile, someone else's, or a made-up one: "not found".
+ */
+export async function deleteVersionAs({ supabase }: DbContext, profileId: string, versionId: string): Promise<{ profileDeleted: boolean }> {
+  if (!uuid.safeParse(profileId).success || !uuid.safeParse(versionId).success) throw new ProfileNotFoundError();
+  // the version must belong to the profile in the address (the database checks the owner)
+  const { data: row } = await supabase.from("profile_versions").select("profile_id").eq("id", versionId).maybeSingle();
+  if (!row || row.profile_id !== profileId) throw new ProfileNotFoundError();
+  const { data, error } = await supabase.rpc("delete_own_version", { p_version_id: versionId });
+  if (error) {
+    if (error.code === "P0002") throw new ProfileNotFoundError();
+    throw new Error("DELETE_FAILED");
+  }
+  return { profileDeleted: (data as { profileDeleted?: boolean } | null)?.profileDeleted === true };
+}
+
 /** The signed-in user's own INTERNAL profiles, newest first. */
 export async function listMyProfilesAs({ supabase, userId }: DbContext): Promise<ProfileSummary[]> {
   const { data, error } = await supabase

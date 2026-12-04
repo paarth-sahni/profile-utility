@@ -336,7 +336,7 @@ await t.scenario("saving only through Submit on Preview; versions are labelled B
   await t.fill("Job title", "Principal Engineer");
   await sleep(200);
   const text = await submitViaPreview();
-  check("Submit from an opened version saves v4 of the same profile", text.includes("v4") && profiles() === 1 && (await versions()).endsWith("4:base:v4"), text);
+  check("Submit from an opened version saves Version 4 of the same profile", text.includes("Version 4") && profiles() === 1 && (await versions()).endsWith("4:base:v4"), text);
 });
 
 await t.scenario("unsaved-changes dialog (branded) when leaving through an in-app link", async () => {
@@ -440,9 +440,9 @@ await t.scenario("Edit details: fields needing attention are marked from the sta
   // 1. marked at once: yellow sections and red required fields, with no failed Preview click needed
   const marks = JSON.parse(await ev(`JSON.stringify({ sections: document.querySelectorAll('[data-needs-attention=true]').length, fields: document.querySelectorAll('label[data-invalid=true]').length, listShown: document.body.innerText.includes('before continuing') })`));
   check("a fresh form already shows yellow 'needs attention' sections and red required fields", marks.sections >= 1 && marks.fields >= 1 && !marks.listShown, JSON.stringify(marks));
-  const yellow = await ev(`getComputedStyle(document.querySelector('[data-needs-attention=true]')).backgroundColor`);
+  const tag = await ev(`document.querySelector('[data-needs-attention=true] [data-problem-tag]')?.textContent ?? null`);
   const redBorder = await ev(`getComputedStyle(document.querySelector('label[data-invalid=true] input, label[data-invalid=true] textarea')).borderTopColor`);
-  check("the section is highlighted yellow and the field has the brand-red border", yellow === "rgb(255, 243, 212)" && redBorder === "rgb(234, 27, 61)", JSON.stringify({ yellow, redBorder }));
+  check("the section shows a red 'Needs attention' tag and the field has the brand-red border", tag === "Needs attention" && redBorder === "rgb(234, 27, 61)", JSON.stringify({ tag, redBorder }));
   // 2. the marks go away as the fields are filled
   await t.fillRequired("E2E Marks Person");
   await sleep(300);
@@ -509,6 +509,8 @@ await t.scenario("optional sections: 'left out of the document' notes, and only 
 
   // filling an optional section removes its note
   await fill("Certifications", "x"); // not a label: no-op guard
+  await ev(`[...document.querySelectorAll('h3')].find(h=>h.textContent.startsWith('Certifications'))?.closest('section')?.querySelector('[data-tag-input] > button')?.click()`);
+  await sleep(200);
   const certInput = await ev(`(()=>{const h=[...document.querySelectorAll('h3')].find(h=>h.textContent.startsWith('Certifications')); const i=h?.closest('section')?.querySelector('input'); if(!i) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'Sample Cloud Associate,'); i.dispatchEvent(new Event('input',{bubbles:true})); return true})()`);
   await sleep(300);
   const after = JSON.parse(await notes());
@@ -671,14 +673,14 @@ await t.scenario("Preview & Submit (internal): edit the text, View PDF, consent 
   const okText = () => ev("document.querySelector('[data-submitted]')?.innerText.replace(/\\s+/g,' ').trim() ?? ''");
   check("Submit records the consent and saves the version", consents("submit") === 1 && versionsOf() === 1);
   check("the saved version has the text edited on Preview", sql("select v.overview||'|'||s.name||'|'||s.rating from profile_versions v join profiles p on p.id=v.profile_id join version_skills s on s.version_id=v.id where p.candidate_name='E2E Preview Person'") === "Edited on Preview, final.|Java Script|4.5");
-  check("Preview shows 'Submitted · saved to My Profiles · v1' with a View in My Profiles link", (await okText()).startsWith("Submitted · saved to My Profiles · v1") && (await ev("document.querySelector('[data-submitted] a')?.getAttribute('href')"))?.startsWith("/profiles/"));
+  check("Preview shows 'Submitted · saved to My Profiles · Version 1' with a View in My Profiles link", (await okText()).startsWith("Submitted · saved to My Profiles · Version 1") && (await ev("document.querySelector('[data-submitted] a')?.getAttribute('href')"))?.startsWith("/profiles/"));
   const afterSubmit = await bodyText();
   check("there is no redirect and no form step: still on Preview, Download PDF still there", (await ev("!!document.querySelector('[data-preview-step]')")) && afterSubmit.includes("Download PDF") && !afterSubmit.includes("Submit your profile") && !afterSubmit.includes("Open submission form"));
 
   // Submitting again without editing reuses the saved version
   await click("Submit", "[data-preview-step] button");
   await sleep(800);
-  check("submitting an unchanged profile does not create another version", versionsOf() === 1 && (await okText()).includes("v1"));
+  check("submitting an unchanged profile does not create another version", versionsOf() === 1 && (await okText()).includes("Version 1"));
 
   // An edit on Preview, then Submit, saves v2
   await setPreviewField("education.0.qualification", "B.E. (Computer Science)");
@@ -687,8 +689,8 @@ await t.scenario("Preview & Submit (internal): edit the text, View PDF, consent 
   await viewPdf();
   await tickConsent();
   await click("Submit", "[data-preview-step] button");
-  await waitFor("document.querySelector('[data-submitted]')?.innerText.includes('v2')", "success message (v2)");
-  check("an edit made on Preview is saved as v2 on Submit", versionsOf() === 2 && (await okText()).startsWith("Submitted · saved to My Profiles · v2"));
+  await waitFor("document.querySelector('[data-submitted]')?.innerText.includes('Version 2')", "success message (Version 2)");
+  check("an edit made on Preview is saved as Version 2 on Submit", versionsOf() === 2 && (await okText()).startsWith("Submitted · saved to My Profiles · Version 2"));
 
   // The consent API refuses anything but an explicit accept
   const bad = await ev(`fetch('/api/consent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({template:'internal',action:'download',accepted:false})}).then(r=>r.status)`);
@@ -838,6 +840,8 @@ await t.scenario("External profiles are never saved: no save UI, Preview offers 
   await t.fill("Overview", "Only the overview.");
   await t.fill("Year", "2014");
   await t.fill("Qualification", "B.E.");
+  await ev(`[...document.querySelectorAll('h3')].find(h=>h.textContent.startsWith('Skills'))?.closest('section')?.querySelector('[data-tag-input] > button')?.click()`);
+  await sleep(200);
   await ev(`(()=>{const h=[...document.querySelectorAll('h3')].find(h=>h.textContent.startsWith('Skills')); const i=h?.closest('section')?.querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'Java,'); i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await sleep(300);
   const since = sql("select now()");
@@ -1070,7 +1074,7 @@ await t.scenario("checkers and managers create and submit their own profile like
     const name = `E2E Own ${who}`;
     await t.fillRequired(name);
     const text = await t.submitViaPreview();
-    check(`${who} can Submit their own profile`, text.startsWith("Submitted · saved to My Profiles · v1"), text);
+    check(`${who} can Submit their own profile`, text.startsWith("Submitted · saved to My Profiles · Version 1"), text);
     check(`the profile is owned by the ${who}`, sql(`select u.email from profiles p join auth.users u on u.id=p.owner_id where p.candidate_name='${name}'`) === `${who}@example.test`);
     await goto("/profiles");
     await waitFor(`document.body.innerText.includes('E2EOwn${who[0].toUpperCase()}${who.slice(1)}')`, `My Profiles (${who})`);
@@ -1087,7 +1091,7 @@ await t.scenario("Edit details: project cards collapse, Add project puts a new o
   await waitFor("!!document.querySelector('label input')", "edit form");
   await click("Projects", "section button[aria-expanded]");
   await waitFor("!!document.querySelector('[data-item-card]')", "project cards");
-  const cards = () => ev("JSON.stringify([...document.querySelectorAll('[data-item-card]')].map(c=>{const b=c.querySelector('button[aria-expanded]'); return {title:b.textContent.trim(), open:b.getAttribute('aria-expanded')==='true', body:!document.getElementById(b.getAttribute('aria-controls'))?.hidden}}))").then(JSON.parse);
+  const cards = () => ev("JSON.stringify([...document.querySelectorAll('[data-item-card]')].map(c=>{const b=c.querySelector('button[aria-expanded]'); return {title:b.querySelector('span.truncate').textContent.trim(), open:b.getAttribute('aria-expanded')==='true', body:!document.getElementById(b.getAttribute('aria-controls'))?.hidden}}))").then(JSON.parse);
   let now = await cards();
   check("a new form: Project 1 is open, its toggle names its body (aria-controls)", now.length === 1 && now[0].open && now[0].body, JSON.stringify(now));
   await t.fill("Project Name", "First Fictional Project");

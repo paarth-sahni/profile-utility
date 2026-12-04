@@ -127,6 +127,7 @@ export default function ExternalForm({
                 title={itemTitle("Project", i, p.client, p.duration)}
                 itemKind="project"
                 itemName={p.client}
+                empty={!hasContent(p.client, p.duration, p.role, p.description, p.teamSize, p.responsibilities)}
                 problems={missingTags(fe, `projects.${i}`, { client: "Project name" })}
                 index={i}
                 length={data.projects.length}
@@ -189,6 +190,7 @@ export default function ExternalForm({
               title={itemTitle("Employer", i, e.company, e.duration)}
               itemKind="employer"
               itemName={e.company}
+              empty={!hasContent(e.company, e.position, e.duration, e.highlights)}
               problems={missingTags(fe, `experience.${i}`, { company: "Company name" })}
               index={i}
               length={data.experience.length}

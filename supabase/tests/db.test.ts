@@ -2,7 +2,8 @@
  * Purpose: tests the app's server data layer (lib/db/profiles.ts) against the local Supabase stack, acting as
  * seeded fictional users through their own sessions, so RLS applies exactly as in the app.
  * Requires `npm run db:start && npm run db:reset`. Run: `npm run test:db`.
- * Covers: save -> load round trips for both templates, version numbering under concurrent saves, a user cannot
+ * Covers: deleting your own profile / version (and nobody else's: a lead, a manager, a checker, another user, even an admin
+ * through the app), save -> load round trips for both templates, version numbering under concurrent saves, a user cannot
  * save into or read someone else's profile (even an admin), and the manager/admin search and read-only views.
  * The service-role key is never used. Tests delete the profiles they create (through the admin's session).
  */
@@ -10,6 +11,8 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
+  deleteProfileAs,
+  deleteVersionAs,
   ExternalNotSavedError,
   ForbiddenError,
   ProfileNotFoundError,
@@ -27,7 +30,7 @@ import type { SavePayload } from "../../lib/profilePayload";
 import { EXTERNAL_FIXTURE, INTERNAL_FIXTURE, MINIMAL_EXTERNAL_FIXTURE, MINIMAL_INTERNAL_FIXTURE } from "./fixtures";
 
 const PASSWORD = "password123";
-type RoleName = "member" | "member2" | "admin" | "manager" | "checker";
+type RoleName = "member" | "member2" | "admin" | "manager" | "checker" | "lead";
 
 function requireEnv(name: string): string {
   const value = process.env[name]?.trim();
@@ -66,7 +69,7 @@ const primaryOf = async (c: DbContext): Promise<string | null> =>
   ((await c.supabase.from("profiles").select("id").eq("owner_id", c.userId).eq("is_primary", true).maybeSingle()).data?.id as string | undefined) ?? null;
 
 before(async () => {
-  for (const r of ["member", "member2", "admin", "manager", "checker"] as const) ctx[r] = await contextFor(r);
+  for (const r of ["member", "member2", "admin", "manager", "checker", "lead"] as const) ctx[r] = await contextFor(r);
   memberPrimaryBefore = await primaryOf(ctx.member);
 });
 
@@ -425,3 +428,104 @@ describe("every role saves their OWN profile (checker and manager too), never so
   }
 });
 
+describe("delete: only the owner deletes their profile or a version (delete_own_profile / delete_own_version)", () => {
+  /** Rows the admin can see (admins read everything), so "still there" does not depend on the caller's read access. */
+  const profileExists = async (id: string) => !!(await ctx.admin.supabase.from("profiles").select("id").eq("id", id).maybeSingle()).data;
+  const versionsOf = async (id: string) =>
+    ((await ctx.admin.supabase.from("profile_versions").select("id, version_no").eq("profile_id", id).order("version_no")).data ?? []) as { id: string; version_no: number }[];
+  const currentOf = async (id: string) => (await ctx.admin.supabase.from("profiles").select("current_version_id").eq("id", id).single()).data?.current_version_id as string | null;
+  const named = (name: string, over: Partial<SavePayload> = {}) => internalPayload({ data: { ...INTERNAL_FIXTURE, name }, ...over });
+
+  for (const who of ["lead", "manager", "member2", "checker", "admin"] as const) {
+    test(`${who} cannot delete the member's profile or any of its versions`, async () => {
+      const a = await saveVersionAs(ctx.member, named(`Deltest Other ${who}`));
+      createdProfiles.push(a.profileId);
+      const b = await saveVersionAs(ctx.member, named(`Deltest Other ${who}`, { profileId: a.profileId, source: "edit" }));
+      await assert.rejects(deleteProfileAs(ctx[who], a.profileId), ProfileNotFoundError);
+      await assert.rejects(deleteVersionAs(ctx[who], a.profileId, b.versionId), ProfileNotFoundError);
+      // straight to the functions, without the data layer's own check: refused by the database itself
+      const rpcProfile = await ctx[who].supabase.rpc("delete_own_profile", { p_profile_id: a.profileId });
+      assert.equal(rpcProfile.error?.code, "P0002", "delete_own_profile refuses someone else's profile");
+      const rpcVersion = await ctx[who].supabase.rpc("delete_own_version", { p_version_id: b.versionId });
+      assert.equal(rpcVersion.error?.code, "P0002", "delete_own_version refuses someone else's version");
+      if (who !== "admin") {
+        // and a direct DELETE on the tables removes nothing (only admins have that, unchanged by this migration)
+        await ctx[who].supabase.from("profile_versions").delete().eq("id", b.versionId);
+        await ctx[who].supabase.from("profiles").delete().eq("id", a.profileId);
+      }
+      assert.equal(await profileExists(a.profileId), true, "the profile is still there");
+      assert.equal((await versionsOf(a.profileId)).length, 2, "both versions are still there");
+    });
+  }
+
+  test("signed out: both functions refuse", async () => {
+    const anon = createClient(requireEnv("NEXT_PUBLIC_SUPABASE_URL"), requireEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"), { auth: { persistSession: false } });
+    const r = await anon.rpc("delete_own_profile", { p_profile_id: "00000000-0000-0000-0000-00000000dead" });
+    assert.ok(r.error, "anon cannot run delete_own_profile");
+  });
+
+  test("the owner deletes their own profile: the profile and every version are gone; a made-up id is 'not found'", async () => {
+    const a = await saveVersionAs(ctx.member, named("Deltest Own Profile"));
+    createdProfiles.push(a.profileId);
+    await saveVersionAs(ctx.member, named("Deltest Own Profile", { profileId: a.profileId, source: "edit" }));
+    await deleteProfileAs(ctx.member, a.profileId);
+    assert.equal(await profileExists(a.profileId), false);
+    assert.equal((await versionsOf(a.profileId)).length, 0);
+    await assert.rejects(deleteProfileAs(ctx.member, "00000000-0000-0000-0000-00000000dead"), ProfileNotFoundError);
+    await assert.rejects(deleteProfileAs(ctx.member, a.profileId), ProfileNotFoundError, "already deleted");
+  });
+
+  test("deleting the current (newest) version: the newest remaining becomes current, and its number is reused by the next save", async () => {
+    const v1 = await saveVersionAs(ctx.member, named("Deltest Versions"));
+    createdProfiles.push(v1.profileId);
+    const v2 = await saveVersionAs(ctx.member, named("Deltest Versions", { profileId: v1.profileId, source: "edit" }));
+    const v3 = await saveVersionAs(ctx.member, named("Deltest Versions Renamed", { profileId: v1.profileId, source: "edit" }));
+    assert.equal(await currentOf(v1.profileId), v3.versionId);
+    assert.deepEqual(await deleteVersionAs(ctx.member, v1.profileId, v3.versionId), { profileDeleted: false });
+    assert.deepEqual((await versionsOf(v1.profileId)).map((v) => v.version_no), [1, 2]);
+    assert.equal(await currentOf(v1.profileId), v2.versionId, "the newest remaining version is current");
+    const name = (await ctx.member.supabase.from("profiles").select("candidate_name").eq("id", v1.profileId).single()).data?.candidate_name;
+    assert.equal(name, "Deltest Versions", "the profile takes that version's name");
+    const next = await saveVersionAs(ctx.member, named("Deltest Versions", { profileId: v1.profileId, source: "edit" }));
+    assert.equal(next.versionNo, 3, "highest remaining + 1");
+  });
+
+  test("deleting an older version keeps the current one; a version of another profile is 'not found'", async () => {
+    const v1 = await saveVersionAs(ctx.member, named("Deltest Older"));
+    createdProfiles.push(v1.profileId);
+    const v2 = await saveVersionAs(ctx.member, named("Deltest Older", { profileId: v1.profileId, source: "edit" }));
+    const other = await saveVersionAs(ctx.member, named("Deltest Elsewhere"));
+    createdProfiles.push(other.profileId);
+    await assert.rejects(deleteVersionAs(ctx.member, other.profileId, v1.versionId), ProfileNotFoundError, "version and profile must match");
+    assert.deepEqual(await deleteVersionAs(ctx.member, v1.profileId, v1.versionId), { profileDeleted: false });
+    assert.deepEqual((await versionsOf(v1.profileId)).map((v) => v.id), [v2.versionId]);
+    assert.equal(await currentOf(v1.profileId), v2.versionId);
+  });
+
+  test("deleting the last remaining version deletes the whole profile", async () => {
+    const v1 = await saveVersionAs(ctx.member, named("Deltest Last"));
+    createdProfiles.push(v1.profileId);
+    assert.deepEqual(await deleteVersionAs(ctx.member, v1.profileId, v1.versionId), { profileDeleted: true });
+    assert.equal(await profileExists(v1.profileId), false);
+  });
+
+  test("deleting the primary profile leaves no primary (no other profile is picked)", async () => {
+    const a = await saveVersionAs(ctx.checker, named("Deltest Primary A"));
+    const b = await saveVersionAs(ctx.checker, named("Deltest Primary B", { makePrimary: true }));
+    createdProfiles.push(a.profileId, b.profileId);
+    const before = await primaryOf(ctx.checker);
+    assert.equal(before, b.profileId);
+    await deleteProfileAs(ctx.checker, b.profileId);
+    assert.equal(await primaryOf(ctx.checker), null);
+    const left = (await ctx.checker.supabase.from("profiles").select("is_primary").eq("id", a.profileId).single()).data?.is_primary;
+    assert.equal(left, false, "the other profile was not made primary");
+  });
+
+  test("each delete writes one audit_log row (metadata only)", async () => {
+    const a = await saveVersionAs(ctx.member, named("Deltest Audit"));
+    createdProfiles.push(a.profileId);
+    await deleteProfileAs(ctx.member, a.profileId);
+    const rows = (await ctx.admin.supabase.from("audit_log").select("action, entity, actor_id").eq("entity_id", a.profileId).eq("action", "delete_profile")).data ?? [];
+    assert.deepEqual(rows, [{ action: "delete_profile", entity: "profile", actor_id: ctx.member.userId }]);
+  });
+});

@@ -88,7 +88,7 @@ export function Section({
   actions?: ReactNode;
   onRemove?: () => void;
   defaultOpen?: boolean;
-  /** True when a required field inside needs attention: the section is highlighted in yellow ("needs attention"). */
+  /** True when a field inside has a problem: a small red "Needs attention" tag in the header. */
   invalid?: boolean;
   /** One of a list of sections the user can reorder (its handle goes in `actions`): see components/reorder.tsx. */
   reorderable?: boolean;
@@ -109,7 +109,7 @@ export function Section({
     setOpen(signal.mode === "open");
   }
   return (
-    <section className={`border shadow-sm ${invalid ? "border-amber-300 bg-warm" : "border-gray-200 bg-white"}`} data-reorder-item={reorderable ? "" : undefined} data-needs-attention={invalid ? "true" : undefined}>
+    <section className="border border-gray-200 bg-white shadow-sm" data-reorder-item={reorderable ? "" : undefined} data-needs-attention={invalid ? "true" : undefined}>
       <div className="flex items-center justify-between gap-3 px-5 py-3">
         <button
           type="button"
@@ -132,7 +132,7 @@ export function Section({
           >
             <polyline points="9 18 15 12 9 6" />
           </svg>
-          <h3 className={`min-w-0 truncate text-sm font-medium uppercase tracking-wide ${invalid ? "text-ink-dark" : "text-gray-700"}`}>
+          <h3 className="min-w-0 truncate text-sm font-medium uppercase tracking-wide text-gray-700">
             {title}
             {required && (
               <>
@@ -142,16 +142,7 @@ export function Section({
             )}
             {empty && <span className="ml-2 text-xs font-normal normal-case tracking-normal text-gray-400">{LEFT_OUT_NOTE}</span>}
           </h3>
-          {invalid && (
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-xs font-semibold normal-case tracking-normal text-amber-900">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                <line x1="12" y1="9" x2="12" y2="13" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-              </svg>
-              Needs attention
-            </span>
-          )}
+          {invalid && <ProblemTag>Needs attention</ProblemTag>}
         </button>
         {open && (
           <div className="flex items-center gap-2">
@@ -170,10 +161,19 @@ export function Section({
         )}
       </div>
       {/* kept mounted (just hidden) so nothing typed inside is ever lost */}
-      <div id={bodyId} hidden={!open} className={`space-y-4 border-t px-5 pb-5 pt-4 ${invalid ? "border-amber-200" : "border-hairline"}`}>
+      <div id={bodyId} hidden={!open} className="space-y-4 border-t border-hairline px-5 pb-5 pt-4">
         {children}
       </div>
     </section>
+  );
+}
+
+/** The small red tag in a section's or a card's header: "Needs attention", "Project name missing". */
+export function ProblemTag({ children }: { children: ReactNode }) {
+  return (
+    <span data-problem-tag className="inline-flex shrink-0 items-center bg-brand-50 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-brand-700 ring-1 ring-brand-300">
+      {children}
+    </span>
   );
 }
 
@@ -527,7 +527,8 @@ export function ListExpandControls({ onAll, what }: { onAll: (open: boolean) => 
  * A card of an item list that collapses to one line: "Project N – name – dates", the drag handle and a bin button that asks
  * before removing (components/ConfirmButton.tsx). When a field in it has a problem (a required field, a registered client
  * name) the card is white with a red outline and a small red tag in the header says what is missing ("Project name
- * missing"), or "Needs attention" for other problems. The toggle is a button with aria-expanded and aria-controls; a
+ * missing"), or "Needs attention" for other problems. A card with nothing filled in is neutral: dashed, with "Empty
+ * project: add details or remove it" (an empty entry is not an error: the document leaves it out). The toggle is a button with aria-expanded and aria-controls; a
  * collapsed body stays in the page, hidden.
  */
 export function CollapsibleItemCard({
@@ -540,6 +541,7 @@ export function CollapsibleItemCard({
   onToggle,
   needsAttention = false,
   problems = [],
+  empty = false,
   onMove,
   onRemove,
   children,
@@ -556,6 +558,8 @@ export function CollapsibleItemCard({
   needsAttention?: boolean;
   /** Short tags for the header, e.g. ["Project name missing"]. */
   problems?: string[];
+  /** Nothing filled in yet: a neutral dashed card saying "Empty project: add details or remove it" (never red). */
+  empty?: boolean;
   onMove: (from: number, to: number) => void;
   onRemove: (index: number) => void;
   children: ReactNode;
@@ -565,10 +569,13 @@ export function CollapsibleItemCard({
   const tags = needsAttention ? (problems.length ? problems : ["Needs attention"]) : [];
   return (
     <div
-      className={`border ${needsAttention ? "border-brand-500 bg-white ring-1 ring-brand-500" : "border-gray-200 bg-gray-50"}`}
+      className={`border ${
+        needsAttention ? "border-brand-500 bg-white ring-1 ring-brand-500" : empty ? "border-dashed border-gray-300 bg-white" : "border-gray-200 bg-gray-50"
+      }`}
       data-reorder-item
       data-item-card={index}
       data-needs-attention={needsAttention ? "true" : undefined}
+      data-empty-item={empty && !needsAttention ? "true" : undefined}
     >
       <div className="flex items-center justify-between gap-3 px-4 py-2.5">
         <button
@@ -583,10 +590,13 @@ export function CollapsibleItemCard({
           </svg>
           <span className="min-w-0 truncate text-xs font-semibold text-gray-600">{title}</span>
           {tags.map((t) => (
-            <span key={t} data-problem-tag className="inline-flex shrink-0 items-center bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-300">
-              {t}
-            </span>
+            <ProblemTag key={t}>{t}</ProblemTag>
           ))}
+          {empty && !needsAttention && (
+            <span data-empty-note className="text-[11px] font-normal text-ink-light">
+              Empty {itemKind}: add details or remove it
+            </span>
+          )}
         </button>
         <span className="flex shrink-0 items-center gap-0.5">
           <DragHandle index={index} length={length} onMove={onMove} label={title.split(" – ")[0]} />

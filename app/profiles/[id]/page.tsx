@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DeleteProfileButton, DeleteVersionButton } from "@/components/DeleteButtons";
 import DownloadPdfButton from "@/components/DownloadPdfButton";
 import MarkPrimaryButton, { PrimaryBadge } from "@/components/MarkPrimaryButton";
 import ProfileViewLayout from "@/components/ProfileViewLayout";
@@ -48,6 +49,7 @@ export default async function ProfileDetailPage({ params }: { params: Promise<{ 
               Open in editor
             </Link>
           )}
+          <DeleteProfileButton profileId={profile.id} />
           <section aria-labelledby="version-history">
             <h2 id="version-history" className="mb-3 text-sm font-medium uppercase tracking-wide text-ink-light">
               Version history
@@ -61,7 +63,10 @@ export default async function ProfileDetailPage({ params }: { params: Promise<{ 
                       <p className="font-medium text-ink-dark">
                         {versionName(v.versionNo)}
                       </p>
-                      {v.kind === "role_specific" && <span className="shrink-0 bg-brand-50 px-2 py-0.5 text-xs text-brand-700">Role-specific</span>}
+                      <span className="flex shrink-0 items-center gap-1">
+                        {v.kind === "role_specific" && <span className="bg-brand-50 px-2 py-0.5 text-xs text-brand-700">Role-specific</span>}
+                        <DeleteVersionButton profileId={profile.id} versionId={v.id} versionNo={v.versionNo} isLastVersion={versions.length === 1} />
+                      </span>
                     </div>
                     <p className="mt-0.5 text-xs text-ink-light">{fmt(v.createdAt)}</p>
                     <div className="mt-3 flex flex-wrap items-start gap-2">

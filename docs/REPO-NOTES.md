@@ -59,6 +59,16 @@ RPCs `save_profile_version`, `submit_profile_version`, `set_primary_profile`; se
 
 ## 4. Recent changes (newest first)
 
+- **2026-12-04** UI polish (branch `feat/ui-polish`):
+  - **Delete:** owners delete their own profile or a version (My Profiles, the profile page) through `delete_own_profile` /
+    `delete_own_version` (migration `20261204120000_owner_deletes.sql`: SECURITY DEFINER, owner = `auth.uid()`, everyone else
+    refused whatever their role; table policies unchanged, so direct DELETE stays admin-only). The last version takes the profile
+    with it; a deleted primary leaves no primary. Rules mirrored in `lib/deleteRules.ts`; enforcement tested in `test:db`.
+  - **Layout:** one `page-container` width (80rem) for header, footer and every page. Versions show as "Version N".
+  - **Edit details:** red `*` on required fields; chip fields open an input from "+ Add a new …" and reorder by drag
+    (`components/reorder.tsx`, `layout="wrap"`); confirmations go through `components/ConfirmButton.tsx`; problems show as small
+    red tags (no yellow), an empty project as a neutral dashed card.
+
 - **2026-11-22** Batch 1 for the demo (branch `feat/layout-spacing`):
   - **Teams data:** `ops/teams_db.py` reads InfoBeansMD..TeamMemberList live (mapped columns only, Exit excluded, encrypted,
     read-only); `lib/teamsClient.ts` runs it (execFile, 5 s, 10-minute cache, failures 1 minute). Nothing is stored. Mock mode

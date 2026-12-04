@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DeleteProfileButton } from "@/components/DeleteButtons";
 import MarkPrimaryButton, { PrimaryBadge } from "@/components/MarkPrimaryButton";
 import PageHero from "@/components/PageHero";
 import { listMyProfiles } from "@/lib/db/profiles";
@@ -55,7 +56,10 @@ export default async function ProfilesPage() {
                 {/* top of the card: the Primary badge, or "Mark as primary" in the same place (above the card-wide link) */}
                 <div className="mx-5 mt-5 flex min-h-8 items-center justify-between gap-2">
                   <span className="relative z-10 flex">{p.isPrimary ? <PrimaryBadge /> : <MarkPrimaryButton profileId={p.id} />}</span>
-                  <span className="text-xs text-ink-light">{fmt(p.updatedAt)}</span>
+                  <span className="flex items-center gap-1">
+                    <span className="text-xs text-ink-light">{fmt(p.updatedAt)}</span>
+                    <DeleteProfileButton profileId={p.id} variant="icon" onListPage />
+                  </span>
                 </div>
                 {/* the whole card opens the profile (the link's ::after covers it) */}
                 <Link href={`/profiles/${p.id}`} className="block flex-1 p-5 pt-3 after:absolute after:inset-0">

@@ -129,6 +129,7 @@ export default function InternalForm({
                 title={itemTitle("Project", i, p.title, p.duration)}
                 itemKind="project"
                 itemName={p.title}
+                empty={!hasContent(p.title, p.duration, p.role, p.description, p.teamSize, p.projectLink, p.toolsAndTechnologies, p.responsibilities)}
                 problems={missingTags(fe, `projects.${i}`, { title: "Project name" })}
                 index={i}
                 length={data.projects.length}
