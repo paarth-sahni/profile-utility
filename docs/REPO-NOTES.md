@@ -59,6 +59,29 @@ RPCs `save_profile_version`, `submit_profile_version`, `set_primary_profile`; se
 
 ## 4. Recent changes (newest first)
 
+- **2026-12-07** Profile Hub, phase 1 of the manager-view requirements. (a) **External downloads carry no IB code**: the file name
+  `<IBCode>_<Name>_<Role>_InfoBeans.pdf` is now internal only; an external profile is `<Name>_<Role>_InfoBeans.pdf` and the Teams
+  owner lookup is not even made (`lib/pdfHandler.ts`). (b) **My Profiles / Profile Hub no longer turn the header internal** after
+  the external flow: the header remembers the flow per tab (`lib/navFlow.ts`, sessionStorage; routes under `/external` or
+  `/internal` decide, other pages keep the last one, default internal). (c) **Filters** on the team list, as a two-row toolbar
+  (`components/TeamFilterBar.tsx`: My team / All + a search on top, five compact chips below, each opening a searchable panel,
+  `components/FilterPill.tsx`): Role and Technology (pick or type), Experience (range), Delivery unit, Department; the search
+  covers name, IB code, role, job title and technology (`lib/teamList.ts`). Experience and Technology come from each person's **primary
+  profile**, read once per page for everyone in scope (`profileFacetsAmong`, `lib/db/teamProfiles.ts`); the same read gives the
+  Profile Yes/No column. Managers and admins read the existing tables with their own session (`profileFacetsAs`: primary profiles
+  with the current version's skills, tools and project technologies embedded; **no database change needed**); leads use the
+  service-role function `team_profile_facets` (`supabase/migrations/20261207120000_profile_facets.sql`, which must be applied to
+  the database the app uses, or leads see "Profile details unavailable"). If the read fails, those two filters switch off and the page says so.
+  NB: `.env.local` points the app at a HOSTED Supabase project; the Docker stack (`.env.local.localdb`) is a separate database. (d) **Experience is free text**
+  (only "not empty" is checked on save), so `lib/experience.ts` is the one parser (Fresher = 0; "8+ Years…", "5 yrs", "2 years
+  6 months", "10-12 years" = 10 …; anything else is "Not stated / unreadable", never guessed). `docs/experience-audit.sql` lists the
+  primary profiles whose line cannot be read; run it against the real data and fix those lines before relying on the filter. The
+  internal Edit step shows a non-blocking tip for an unreadable line. (e) **Checkboxes** per person with a primary profile
+  (`components/TeamTable.tsx`, which also sorts Name and IB code from arrow headers and pages the rows, 25 per page by default; `lib/teamTable.ts`): the selection is in memory only, works across pages and survives filter changes; the bar shows the count, "Select all N", Clear and a
+  disabled "Send by email" for the email phase. Deferred (phase-wise): role views and configurable permissions, sending by email,
+  the JD-based filter (company service), sharing / "Shared with you", `last_login_at` / `last_updated_at` on `app_users`, Location
+  (no data source). `lib/db/teamProfiles.ts` `primaryEmailsAmong` is no longer used by the team list.
+
 - **2026-12-04** Layout (branch `feat/preview-page-breaks`): `page-container` side padding grows with the window
   (`--page-gutter: clamp(1.5rem, 8vw, 10rem)`, content at most 72rem = 1152px): 384px at 1920, 192px at 1536, 109px at 1366,
   94px at 1180, 31px on a 390px phone. Edit details banner at 13px. Every profile page (`/profiles/<id>`, `/manage/<id>`, `/profile/<IB code>`, `ProfileViewLayout`):

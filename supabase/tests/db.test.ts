@@ -21,6 +21,7 @@ import {
   getVersionAs,
   getVersionForManagerAs,
   listMyProfilesAs,
+  profileFacetsAs,
   saveVersionAs,
   searchProfilesByNameAs,
   setPrimaryProfileAs,
@@ -222,6 +223,33 @@ describe("manager/admin name search and read-only views", () => {
 
   test("an unknown profile id is null, not an error", async () => {
     assert.equal(await getProfileForManagerAs(ctx.manager, "00000000-0000-0000-0000-00000000dead"), null);
+  });
+});
+
+describe("profile facets for the Profile Hub filters (profileFacetsAs): managers and admins read them from the existing tables", () => {
+  const ALEX = "member@example.test";
+  const JAMIE = "member2@example.test";
+
+  for (const who of ["manager", "admin"] as const) {
+    test(`${who}: one entry per person with a primary profile, with the job title, the experience line and distinct technologies`, async () => {
+      const facets = await profileFacetsAs(ctx[who], [ALEX, JAMIE, "lead@example.test", "Admin@Example.Test"]);
+      assert.deepEqual(facets.map((f) => f.email).sort(), [JAMIE, ALEX].sort(), "the lead has no primary profile and the admin's only profile is not primary");
+      for (const f of facets) {
+        assert.ok(f.jobTitle !== "" && f.experienceSummary !== "", "job title and experience line come from the current version");
+        const lower = f.technologies.map((t) => t.toLowerCase());
+        assert.ok(lower.length > 0 && new Set(lower).size === lower.length, "technologies from skills, tools and projects, none twice (any case)");
+      }
+    });
+  }
+
+  test("only the asked-for emails are returned, in any case; none asked, none returned", async () => {
+    assert.deepEqual((await profileFacetsAs(ctx.manager, ["MEMBER@example.test"])).map((f) => f.email), [ALEX]);
+    assert.deepEqual(await profileFacetsAs(ctx.manager, []), []);
+  });
+
+  test("Row Level Security still applies: a plain team member only ever gets their own profile", async () => {
+    const facets = await profileFacetsAs(ctx.member2, [ALEX, JAMIE]);
+    assert.deepEqual(facets.map((f) => f.email), [JAMIE]);
   });
 });
 

@@ -10,6 +10,7 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { RegistryName } from "../compliance/match";
+import { parseFacetRows, type ProfileFacet } from "../profileFacets";
 import { SyncError } from "./errors";
 import type { ApplyResult, BeginRunInput, FinishRunInput, RegistrySource, SchedulerSource, SchedulerState, SnapshotPayload, SyncDb } from "./types";
 
@@ -102,6 +103,8 @@ export type LeadProfileSource = {
   primaryProfileEmails(emails: string[]): Promise<string[]>;
   /** The owner's email (lower case) of a saved version, or null. */
   versionOwnerEmail(versionId: string): Promise<string | null>;
+  /** Job title, experience line and technologies of the primary profiles among these emails (at most FACET_CHUNK per call). */
+  profileFacets(emails: string[]): Promise<ProfileFacet[]>;
 };
 
 export function createLeadProfileSource(client: SupabaseClient = serviceClient()): LeadProfileSource {
@@ -120,6 +123,12 @@ export function createLeadProfileSource(client: SupabaseClient = serviceClient()
       const { data, error } = await client.rpc("team_version_owner_email", { p_version_id: versionId });
       if (error) throw dbError(error);
       return typeof data === "string" ? data : null;
+    },
+    async profileFacets(emails) {
+      const { data, error } = await client.rpc("team_profile_facets", { p_emails: emails });
+      const facets = error ? null : parseFacetRows(data);
+      if (error || facets === null) throw dbError(error);
+      return facets;
     },
   };
 }

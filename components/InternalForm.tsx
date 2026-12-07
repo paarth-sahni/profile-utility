@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { experienceHint } from "@/lib/experience";
 import { cleanList, hasContent } from "@/lib/previewModel";
 import { formatYearsExperience, wordCount, type InternalResume } from "@/lib/schemas";
 import { hasErrorUnder, missingTags, requiredText } from "@/lib/fieldErrors";
@@ -76,7 +77,7 @@ export default function InternalForm({
               }
             />
           ) : (
-            <Field label="Experience summary" required {...mk("experienceSummary")} value={data.experienceSummary} onChange={(v) => set("experienceSummary", v)} />
+            <Field label="Experience summary" required {...mk("experienceSummary")} value={data.experienceSummary} onChange={(v) => set("experienceSummary", v)} hint={experienceHint(data.experienceSummary)} />
           )}
           <Field
             label="Specialization"

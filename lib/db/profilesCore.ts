@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { reviewFlagSchema } from "@/lib/extract.types";
 import { lenientSchemaFor, type SavePayload } from "@/lib/profilePayload";
+import { facetsFromRows, type ProfileFacet } from "@/lib/profileFacets";
 import type { ResumeData, TemplateId } from "@/lib/schemas";
 import { labelForVersion } from "@/lib/versionLabel";
 
@@ -398,6 +399,39 @@ export async function listPrimaryOwnersAs({ supabase }: DbContext): Promise<{ em
     const owner = (Array.isArray(r.owner) ? r.owner[0] : r.owner) as { email?: string | null } | null;
     return owner?.email && r.current_version_id ? [{ email: owner.email.toLowerCase(), versionId: r.current_version_id as string }] : [];
   });
+}
+
+/**
+ * Job title, experience line and technologies of the primary profiles among `emails`, for the Profile Hub filters, for
+ * managers and admins through their own session (the caller has checked the access first; Row Level
+ * Security applies as everywhere, so anyone else would only get their own profile). One read of the existing tables, no database
+ * function needed: every primary profile with its owner and its current version's text, skills, tools and project technologies
+ * embedded, paged by 1000 (the API's row limit), then narrowed to `emails` here.
+ */
+export async function profileFacetsAs({ supabase }: DbContext, emails: string[]): Promise<ProfileFacet[]> {
+  const PAGE = 1000;
+  const wanted = new Set(emails.map((e) => e.trim().toLowerCase()));
+  const out: ProfileFacet[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select(
+        "owner:app_users!profiles_owner_id_fkey(email), current:profile_versions!profiles_current_version_fk(job_title, experience_summary, version_skills(name), version_list_items(kind, value), version_projects(project_technologies(name)))",
+      )
+      .eq("is_primary", true)
+      .not("current_version_id", "is", null)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) {
+      if (error.code === "42501") throw new ForbiddenError();
+      // the database's error code only, never its message
+      throw new Error(`FACETS_FAILED:${/^[A-Za-z0-9]{1,10}$/.test(error.code ?? "") ? error.code : "unknown"}`);
+    }
+    const facets = facetsFromRows(data);
+    if (facets === null) throw new Error("FACETS_FAILED");
+    out.push(...facets.filter((f) => wanted.has(f.email)));
+    if ((data ?? []).length < PAGE) return out;
+  }
 }
 
 /** The current version of the primary profile owned by `email`, if the caller can see it; null otherwise. */

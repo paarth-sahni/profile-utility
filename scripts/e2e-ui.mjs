@@ -1172,8 +1172,34 @@ await t.scenario("Teams data (mock): /profile/<ib_code> and the Profile Hub team
   await waitFor("!!document.querySelector('[data-team-list]')", "team list");
   const beta = await ev("[...document.querySelectorAll('tr[data-team-row]')].map(r=>r.dataset.teamRow).join(',')");
   check("manager: All team members, filtered by delivery unit", beta === "IB9005,,IB9008,IB9004", beta);
+  // checkboxes: only people with a primary profile can be picked; the selection bar counts them and Clear empties it
+  const boxes = JSON.parse(await ev("JSON.stringify({enabled:document.querySelectorAll('input[data-team-select]:not(:disabled)').length, disabled:document.querySelectorAll('input[data-team-select]:disabled').length})"));
+  check("manager: a checkbox per person; disabled for people without a profile", boxes.disabled >= 1 && boxes.enabled >= 1 && !(await ev("!!document.querySelector('[data-team-selection]')")), JSON.stringify(boxes));
+  await ev("document.querySelector('input[data-team-select]:not(:disabled)').click()");
+  await waitFor("!!document.querySelector('[data-team-selection]')", "selection bar");
+  check("manager: picking a person shows '1 selected' and a disabled Send by email", (await ev("document.querySelector('[data-team-selection]').textContent")).includes("1 selected") && (await ev("[...document.querySelectorAll('[data-team-selection] button')].find(b=>b.textContent.trim()==='Send by email')?.disabled")) === true);
+  await ev("[...document.querySelectorAll('[data-team-selection] button')].find(b=>b.textContent.trim()==='Clear')?.click()");
+  await sleep(200);
+  check("manager: Clear empties the selection", !(await ev("!!document.querySelector('[data-team-selection]')")));
+  await goto("/manage?tab=team&scope=all&q=zzzz-nobody");
+  await waitFor("!!document.querySelector('[data-team-list]')", "team list");
+  check("manager: a search that matches nobody shows the empty state", (await bodyText()).includes("No one matches these filters"));
   await goto("/profile/IB9004");
   check("manager: opens anyone's primary profile", (await linkState()) === "ok");
+});
+
+await t.scenario("Header: My Profiles opened from the external flow keeps the header on the external flow", async () => {
+  await signIn("member");
+  const generatorHref = () => ev("[...document.querySelectorAll('header a')].find(a=>a.textContent.trim()==='Generator')?.getAttribute('href') ?? null");
+  await goto("/external");
+  check("external: Generator links to /external", (await generatorHref()) === "/external");
+  await goto("/profiles");
+  await waitFor("[...document.querySelectorAll('header a')].some(a=>a.textContent.trim()==='Generator' && a.getAttribute('href')==='/external')", "Generator still external on My Profiles");
+  check("My Profiles after the external flow: Generator and Instructions stay external", (await generatorHref()) === "/external" && (await ev("[...document.querySelectorAll('header a')].find(a=>a.textContent.trim()==='Instructions')?.getAttribute('href')")) === "/external/instructions");
+  await goto("/internal");
+  await goto("/profiles");
+  await waitFor("[...document.querySelectorAll('header a')].some(a=>a.textContent.trim()==='Generator' && a.getAttribute('href')==='/internal')", "Generator internal again after the internal flow");
+  check("My Profiles after the internal flow: Generator is internal", (await generatorHref()) === "/internal");
 });
 
 await t.scenario("Show page breaks (internal Preview): one sheet per PDF page, breaks matching the real PDF, greyed after an edit", async () => {

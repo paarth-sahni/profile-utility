@@ -38,7 +38,7 @@ export default async function ManagePage({ searchParams }: { searchParams: Promi
   // the team list by default; the search when asked for, or for an old /manage?q=... link
   const tab = staff && (sp.tab === "search" || (sp.tab === undefined && sp.q !== undefined)) ? "search" : "team";
   const tabs = (
-    <nav aria-label="Profile Hub" className="mb-5 flex gap-1 border-b border-gray-200">
+    <nav aria-label="Profile Hub" className="mb-3 flex gap-1 border-b border-gray-200">
       {[
         { id: "team", label: "Team list", href: "/manage?tab=team" },
         ...(staff ? [{ id: "search", label: "Search profiles", href: "/manage?tab=search" }] : []),
@@ -59,7 +59,7 @@ export default async function ManagePage({ searchParams }: { searchParams: Promi
     return (
       <div className="w-full text-ink">
         <PageHero title="Profile Hub" subtitle="View all your team members’ profiles in one place." compact align="left" />
-        <main className="page-container pb-10 pt-5">
+        <main className="page-container pb-8 pt-3">
           {tabs}
           <TeamList user={user} access={access} filters={parseTeamFilters(sp)} />
         </main>
@@ -86,7 +86,7 @@ export default async function ManagePage({ searchParams }: { searchParams: Promi
     <div className="w-full text-ink">
       <PageHero title="Profile Hub" subtitle="Search team members by name. Each shows their primary profile. Read-only." compact align="left" />
 
-      <main className="page-container pb-10 pt-5">
+      <main className="page-container pb-8 pt-3">
         {tabs}
         <Form action="/manage" className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="tab" value="search" />

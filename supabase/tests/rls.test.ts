@@ -788,3 +788,46 @@ describe("lead profile reads (team_primary_profile*, team_version_owner_email): 
     assert.equal((await service.rpc("team_version_owner_email", { p_version_id: versionsC[0] })).data, "member2@example.test");
   });
 });
+
+describe("profile facets (team_profile_facets) for a lead's Profile Hub filters: the service key only", () => {
+  const ARGS = { p_emails: ["member@example.test", "Member2@example.test", "lead@example.test", "admin@example.test"] };
+  type Facet = { email: string; job_title: string; experience_summary: string; technologies: string[] };
+  const service = () =>
+    createClient(requireEnv("NEXT_PUBLIC_SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+
+  test("anon and every signed-in role (a lead in the Teams data too) are refused", async () => {
+    const lead = await signedIn("lead" as RoleName);
+    try {
+      for (const client of [anon, lead, ...ROLES.map(db)]) {
+        assert.ok((await client.rpc("team_profile_facets", ARGS)).error, "team_profile_facets must be refused");
+      }
+    } finally {
+      await lead.auth.signOut();
+    }
+  });
+
+  test("one row per person with a primary profile, the experience line as written, technologies distinct", async () => {
+    const res = await service().rpc("team_profile_facets", ARGS);
+    assert.equal(res.error, null);
+    const rows = res.data as Facet[];
+    assert.deepEqual(rows.map((r) => r.email).sort(), ["member2@example.test", "member@example.test"], "the admin's profile is not primary; the lead has none; emails matched in any case");
+    for (const r of rows) {
+      assert.equal(typeof r.job_title, "string");
+      assert.equal(typeof r.experience_summary, "string");
+      assert.ok(Array.isArray(r.technologies));
+      const lower = r.technologies.map((t) => t.toLowerCase());
+      assert.equal(new Set(lower).size, lower.length, "no technology twice (any case)");
+      assert.ok(r.technologies.every((t) => t === t.trim() && t !== ""), "trimmed, none empty");
+    }
+    const member = rows.find((r) => r.email === "member@example.test");
+    assert.ok(member && member.technologies.length > 0, "the seeded primary profile names skills / tools / project technologies");
+  });
+
+  test("no emails, or more than 5000, return nothing instead of failing", async () => {
+    assert.deepEqual((await service().rpc("team_profile_facets", { p_emails: [] })).data, []);
+    const tooMany = Array.from({ length: 5001 }, (_, i) => `person${i}@example.test`).concat("member@example.test");
+    assert.deepEqual((await service().rpc("team_profile_facets", { p_emails: tooMany })).data, []);
+  });
+});

@@ -6,10 +6,11 @@
  * Whoever calls this must have checked canOpenProfileOf / canSeeTeamList first. Server-only. Never logs profile content.
  */
 import "server-only";
+import { chunk, type ProfileFacet } from "@/lib/profileFacets";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createLeadProfileSource } from "@/lib/sync/adminClient";
 import type { TeamAccess } from "@/lib/teamAccess";
-import { getPrimaryVersionByEmailAs, listPrimaryOwnersAs, parseLoadedVersion, type LoadedVersion } from "./profilesCore";
+import { getPrimaryVersionByEmailAs, listPrimaryOwnersAs, parseLoadedVersion, profileFacetsAs, type LoadedVersion } from "./profilesCore";
 
 export type PrimaryProfileResult = { status: "ok"; version: LoadedVersion } | { status: "none" } | { status: "unavailable" };
 
@@ -48,6 +49,27 @@ export async function primaryEmailsAmong(user: { id: string; email: string }, ac
     return new Set((await createLeadProfileSource().primaryProfileEmails([...wanted])).map((e) => e.toLowerCase()));
   } catch {
     console.error("[team list] could not read which profiles exist");
+    return null;
+  }
+}
+
+/**
+ * Job title, experience line and technologies of the primary profiles among these emails: one entry per person who has one, so the
+ * result also says who has a profile. Staff (managers, admins) read the existing tables with their own session: no database
+ * change is needed. Leads use the service-role function `team_profile_facets` (supabase/migrations/20261207120000_profile_facets.sql,
+ * which must be applied to the database in use); null when it cannot be read.
+ */
+export async function profileFacetsAmong(user: { id: string; email: string }, access: TeamAccess, emails: string[]): Promise<ProfileFacet[] | null> {
+  const wanted = [...new Set(emails.map((e) => e.trim().toLowerCase()))];
+  try {
+    if (viaSession(access, user)) return await profileFacetsAs({ supabase: await createSupabaseServerClient(), userId: user.id }, wanted);
+    if (access.level !== "lead") return null;
+    const source = createLeadProfileSource();
+    return (await Promise.all(chunk(wanted).map((part) => source.profileFacets(part)))).flat();
+  } catch (e) {
+    // no email, no content: the error's name and, for the database, its short code ("FACETS_FAILED:PGRST202" = function missing)
+    const why = e instanceof Error ? (/^FACETS_FAILED(:[A-Za-z0-9]{1,10})?$/.test(e.message) ? e.message : e.name) : "unknown";
+    console.error(`[team list] could not read the profile details for the filters (${why})`);
     return null;
   }
 }

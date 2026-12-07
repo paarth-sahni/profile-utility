@@ -9,7 +9,8 @@
  *   5. a download (body `consent: { action: "download", accepted: true }`): the consent row is written, only now, after
  *      every check passed and the file exists; if that fails the PDF is not sent (500 CONSENT_FAILED)
  *   6. the file name: IBCode_NameSurname_Role_InfoBeans.pdf with the profile OWNER's IB code (the signed-in user, or the owner of the
- *      saved version named by `versionId`), looked up on the server; NameSurname_Role_InfoBeans.pdf without one or on any failure
+ *      saved version named by `versionId`), looked up on the server; NameSurname_Role_InfoBeans.pdf without one or on any failure.
+ *      External profiles never get the IB code (no lookup at all): NameSurname_Role_InfoBeans.pdf
  * A preview (no `consent`) records nothing. Nothing is stored and no profile content is logged.
  *
  * "Show page breaks" asks with `?purpose=pageBreaks`: its own rate limit (PREVIEW_RATE_LIMIT, so it never uses up the PDFs
@@ -108,10 +109,13 @@ export async function handlePdfPost(request: Request, deps: PdfDeps): Promise<Re
     }
   }
   let ibCode: string | null = null;
-  try {
-    ibCode = await deps.ownerIbCode(userId, (body.versionId as string | undefined) ?? null);
-  } catch {
-    ibCode = null; // the Teams data is optional: the name falls back
+  // external profiles are for a client: their file name never carries the IB code (and the Teams data is not even asked)
+  if (template === "internal") {
+    try {
+      ibCode = await deps.ownerIbCode(userId, (body.versionId as string | undefined) ?? null);
+    } catch {
+      ibCode = null; // the Teams data is optional: the name falls back
+    }
   }
   const name = pdfFileName(ready.data, ibCode);
   const ascii = name.replace(/[^\x20-\x7e]/g, "_");

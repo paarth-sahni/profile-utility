@@ -1,20 +1,31 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import MobileMenu, { isActiveLink, type NavLink } from "@/components/MobileMenu";
 import ProfileGeneratorMark from "@/components/ProfileGeneratorMark";
 import UserMenu, { type NavUser } from "@/components/UserMenu";
+import { getSessionStorage } from "@/lib/draftStorage";
+import { flowHome, flowOf, readFlow, writeFlow, type Flow } from "@/lib/navFlow";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export default function SiteNav({ user }: { user?: NavUser | null }) {
   const pathname = usePathname();
   const onLogin = pathname === "/login";
+  // The flow last visited in this tab. Read after mount (the first render is the same on the server and in the browser).
+  const [remembered, setRemembered] = useState<Flow | null>(null);
+  useEffect(() => {
+    const storage = getSessionStorage();
+    const here = flowOf(pathname);
+    if (here) writeFlow(storage, here);
+    else setRemembered(readFlow(storage));
+  }, [pathname]);
 
-  // Resolve the "home" for whichever route is currently browsing. Each route only
-  // links to its own flow; the other is reachable only by knowing its URL.
-  const home = pathname.startsWith("/external") ? "/external" : "/internal";
+  // Resolve the "home" for whichever route is currently browsing. A flow route links to its own flow (the other is reachable
+  // only by knowing its URL); pages outside the flows (My Profiles, Profile Hub) keep the flow the person came from.
+  const home = flowHome(pathname, remembered);
   // Profile Hub (/manage) is shown to managers, admins and leads (people with reportees in the Teams data: `hub`, decided on the
   // server), first in their header; the server refuses everyone else as well. Profile Hub | Generator | My Profiles | Instructions.
   const canManage = user?.role === "manager" || user?.role === "admin" || user?.hub === true;
