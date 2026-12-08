@@ -4,11 +4,13 @@
  * /profile/<ib_code>; disabled without a profile or an IB code). "My team" (default) is everyone under the signed-in person,
  * direct and indirect; "All team members" everyone. Filters (components/TeamFilterBar.tsx): delivery unit, department, role,
  * experience, technology and a search, applied as soon as they change, kept in the URL. Experience and technology come from each
- * person's primary profile (lib/db/teamProfiles.ts profileFacetsAmong, one read that also says who has a profile); if that read
+ * person's primary profile (lib/db/teamProfiles.ts profileFacetsAmong, one read that also says who has a profile). The third scope,
+ * "Shared with you", shows what people shared with the signed-in person instead (components/SharedList.tsx); if that read
  * fails those two filters are off and the page says so. A checkbox per person who has a profile lets several be picked
  * (components/TeamTable.tsx). The caller has checked canSeeTeamList.
  */
 import Link from "next/link";
+import SharedList from "@/components/SharedList";
 import TeamFilterBar from "@/components/TeamFilterBar";
 import TeamTable, { type TeamRow } from "@/components/TeamTable";
 import { profileFacetsAmong } from "@/lib/db/teamProfiles";
@@ -27,7 +29,29 @@ function Unavailable() {
   );
 }
 
-export default async function TeamList({ user, access, filters }: { user: { id: string; email: string }; access: TeamAccess; filters: TeamFilters }) {
+export default async function TeamList({
+  user,
+  access,
+  filters,
+  sharedView = "received",
+  sharedUnread = 0,
+}: {
+  user: { id: string; email: string };
+  access: TeamAccess;
+  filters: TeamFilters;
+  /** Which list "Shared with you" shows (?view=sent). */
+  sharedView?: "received" | "sent";
+  /** Shared profiles the person has not opened yet (a count on the "Shared with you" segment). */
+  sharedUnread?: number;
+}) {
+  // "Shared with you": what other people shared, not the team (no Teams or profile reads at all)
+  if (filters.scope === "shared") {
+    return (
+      <section aria-label="Shared with you" data-team-list="shared">
+        <SharedList view={sharedView} unread={sharedUnread} />
+      </section>
+    );
+  }
   const [people, units] = await Promise.all([filters.scope === "all" ? teams.all() : teams.team(user.email), teams.units()]);
   if (!people.ok || !units.ok) return <Unavailable />;
   // everyone in scope, not only those shown: the profile read gives the Technology choices and the Profile column too

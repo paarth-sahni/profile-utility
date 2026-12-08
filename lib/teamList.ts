@@ -11,7 +11,8 @@ import { experienceBucketOf, isExperienceBucket, type ExperienceBucket } from ".
 import type { ProfileFacet } from "./profileFacets";
 import type { Employee } from "./teamsClient";
 
-export type TeamScope = "mine" | "all";
+/** "shared": profiles other people shared with me (the Profile Hub's "Shared with you"; not a list of the team). */
+export type TeamScope = "mine" | "all" | "shared";
 export type TeamFilters = {
   scope: TeamScope;
   deliveryUnit: string;
@@ -28,11 +29,15 @@ export const needsProfileData = (f: Pick<TeamFilters, "experience" | "technology
 
 const one = (v: string | string[] | undefined): string => (Array.isArray(v) ? v[0] : v)?.trim().slice(0, 100) ?? "";
 
-/** The filters from the page's query string (?scope=, ?du=, ?dept=, ?role=, ?exp=, ?tech=, ?q=); anything unexpected becomes the default. */
-export function parseTeamFilters(sp: Record<string, string | string[] | undefined>): TeamFilters {
+/**
+ * The filters from the page's query string (?scope=, ?du=, ?dept=, ?role=, ?exp=, ?tech=, ?q=); anything unexpected becomes the
+ * default. `fallbackScope` is the scope when the address names none (the first visit): "mine", or "all" for a People Partner.
+ */
+export function parseTeamFilters(sp: Record<string, string | string[] | undefined>, fallbackScope: TeamScope = "mine"): TeamFilters {
   const experience = one(sp.exp);
+  const scope = one(sp.scope);
   return {
-    scope: one(sp.scope) === "all" ? "all" : "mine",
+    scope: scope === "all" || scope === "mine" || scope === "shared" ? scope : fallbackScope,
     deliveryUnit: one(sp.du),
     department: one(sp.dept),
     role: one(sp.role),
@@ -42,10 +47,9 @@ export function parseTeamFilters(sp: Record<string, string | string[] | undefine
   };
 }
 
-/** The Profile Hub address for these filters (default values are left out of the address). */
+/** The Profile Hub address for these filters (the scope is always written, so a role's default scope never overrides a choice). */
 export function teamHref(f: TeamFilters): string {
-  const p = new URLSearchParams({ tab: "team" });
-  if (f.scope === "all") p.set("scope", "all");
+  const p = new URLSearchParams({ tab: "team", scope: f.scope });
   if (f.deliveryUnit) p.set("du", f.deliveryUnit);
   if (f.department) p.set("dept", f.department);
   if (f.role.trim()) p.set("role", f.role.trim());

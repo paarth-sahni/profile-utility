@@ -368,7 +368,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "team_member"|"checker"|"manager"|"admin","list_kind": "certification"|"tool"|"domain"|"language"|"managerial"|"skill_plain","review_status": "pending"|"approved"|"changes_requested","template_kind": "internal"|"external","version_kind": "base"|"role_specific"
+            "app_role": "team_member"|"checker"|"manager"|"admin"|"people_partner","list_kind": "certification"|"tool"|"domain"|"language"|"managerial"|"skill_plain","review_status": "pending"|"approved"|"changes_requested","template_kind": "internal"|"external","version_kind": "base"|"role_specific"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -488,7 +488,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "app_role": ["team_member", "checker", "manager", "admin"],"list_kind": ["certification", "tool", "domain", "language", "managerial", "skill_plain"],"review_status": ["pending", "approved", "changes_requested"],"template_kind": ["internal", "external"],"version_kind": ["base", "role_specific"]
+            "app_role": ["team_member", "checker", "manager", "admin", "people_partner"],"list_kind": ["certification", "tool", "domain", "language", "managerial", "skill_plain"],"review_status": ["pending", "approved", "changes_requested"],"template_kind": ["internal", "external"],"version_kind": ["base", "role_specific"]
           }
         }
 } as const

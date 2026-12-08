@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DeleteProfileButton } from "@/components/DeleteButtons";
 import MarkPrimaryButton, { PrimaryBadge } from "@/components/MarkPrimaryButton";
 import PageHero from "@/components/PageHero";
+import ShareButton from "@/components/ShareButton";
 import { listMyProfiles } from "@/lib/db/profiles";
 import { profileDisplayName } from "@/lib/docxReady";
 import { getCurrentUser } from "@/lib/auth";
@@ -58,6 +59,7 @@ export default async function ProfilesPage() {
                   <span className="relative z-10 flex">{p.isPrimary ? <PrimaryBadge /> : <MarkPrimaryButton profileId={p.id} />}</span>
                   <span className="flex items-center gap-1">
                     <span className="text-xs text-ink-light">{fmt(p.updatedAt)}</span>
+                    {p.currentVersionId && <ShareButton variant="icon" source={{ versionIds: [p.currentVersionId] }} summary="this profile" />}
                     <DeleteProfileButton profileId={p.id} variant="icon" onListPage />
                   </span>
                 </div>

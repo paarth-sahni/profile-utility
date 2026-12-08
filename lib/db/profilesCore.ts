@@ -54,6 +54,8 @@ export interface ProfileSummary {
   jobTitle: string;
   /** The owner's primary profile: the one managers see and use. */
   isPrimary: boolean;
+  /** The profile's current version (what "Share" on a My Profiles card shares); set by the list, not by every reader. */
+  currentVersionId?: string | null;
   versionCount: number;
   updatedAt: string;
 }
@@ -175,7 +177,7 @@ export async function deleteVersionAs({ supabase }: DbContext, profileId: string
 export async function listMyProfilesAs({ supabase, userId }: DbContext): Promise<ProfileSummary[]> {
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, template, candidate_name, updated_at, is_primary, current:profile_versions!profiles_current_version_fk(job_title), profile_versions!profile_versions_profile_id_fkey(count)")
+    .select("id, template, candidate_name, updated_at, is_primary, current_version_id, current:profile_versions!profiles_current_version_fk(job_title), profile_versions!profile_versions_profile_id_fkey(count)")
     .eq("owner_id", userId)
     .eq("template", "internal") // external profiles are never saved; any old ones are not listed
     .eq("archived", false)
@@ -187,6 +189,7 @@ export async function listMyProfilesAs({ supabase, userId }: DbContext): Promise
     candidateName: r.candidate_name,
     jobTitle: jobTitleOf(r.current),
     isPrimary: r.is_primary,
+    currentVersionId: (r.current_version_id as string | null) ?? null,
     versionCount: (r.profile_versions as unknown as { count: number }[])?.[0]?.count ?? 0,
     updatedAt: r.updated_at,
   }));

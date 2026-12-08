@@ -16,6 +16,12 @@ test("parseTeamFilters: My team by default; unexpected values fall back", () => 
   assert.deepEqual(parseTeamFilters({ scope: "all", du: " Unit A ", dept: ["Quality", "x"], q: "ar" }), { ...NONE, scope: "all", deliveryUnit: "Unit A", department: "Quality", q: "ar" });
   assert.deepEqual(parseTeamFilters({ role: "QA Engineer", exp: "6-9", tech: " React " }), { ...NONE, role: "QA Engineer", experience: "6-9", technology: "React" });
   assert.equal(parseTeamFilters({ scope: "everyone" }).scope, "mine");
+  assert.equal(parseTeamFilters({ scope: "shared" }).scope, "shared", "profiles shared with me");
+  assert.equal(parseTeamFilters({ scope: "shared" }, "all").scope, "shared");
+  assert.equal(teamHref({ ...NONE, scope: "shared" }), "/manage?tab=team&scope=shared");
+  assert.equal(parseTeamFilters({}, "all").scope, "all", "no scope in the address: the role's default (People Partner: everyone)");
+  assert.equal(parseTeamFilters({ scope: "mine" }, "all").scope, "mine", "an explicit choice wins over the default");
+  assert.equal(parseTeamFilters({ scope: "everyone" }, "all").scope, "all", "an unknown value falls back to the default");
   assert.equal(parseTeamFilters({ exp: "5-8" }).experience, "", "an unknown experience range is ignored");
   assert.equal(parseTeamFilters({ q: "x".repeat(500) }).q.length, 100);
   assert.equal(parseTeamFilters({ tech: "x".repeat(500) }).technology.length, 100);
@@ -96,10 +102,10 @@ test("needsProfileData, and the option lists", () => {
   assert.equal(unreadableExperienceCount([...FACETS.values()]), 1);
 });
 
-test("teamHref: leaves defaults out and keeps what is set", () => {
-  assert.equal(teamHref(NONE), "/manage?tab=team");
+test("teamHref: always names the scope, leaves the other defaults out and keeps what is set", () => {
+  assert.equal(teamHref(NONE), "/manage?tab=team&scope=mine");
   assert.equal(teamHref({ ...NONE, scope: "all", deliveryUnit: "Unit A", q: " Asha " }), "/manage?tab=team&scope=all&du=Unit+A&q=Asha");
-  assert.equal(teamHref({ ...NONE, role: "QA Engineer", experience: "6-9", technology: "Node.js" }), "/manage?tab=team&role=QA+Engineer&exp=6-9&tech=Node.js");
+  assert.equal(teamHref({ ...NONE, role: "QA Engineer", experience: "6-9", technology: "Node.js" }), "/manage?tab=team&scope=mine&role=QA+Engineer&exp=6-9&tech=Node.js");
   const f = { ...NONE, scope: "all" as const, deliveryUnit: "Unit A", department: "Quality", role: "QA Engineer", experience: "10+", technology: "C#", q: "x y" };
   assert.deepEqual(parseTeamFilters(Object.fromEntries(new URL(`http://x${teamHref(f)}`).searchParams)), f, "the address round-trips");
 });

@@ -11,6 +11,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createLeadProfileSource } from "@/lib/sync/adminClient";
 import type { TeamAccess } from "@/lib/teamAccess";
 import { getPrimaryVersionByEmailAs, listPrimaryOwnersAs, parseLoadedVersion, profileFacetsAs, type LoadedVersion } from "./profilesCore";
+import { mapShareError } from "./sharesCore";
 
 export type PrimaryProfileResult = { status: "ok"; version: LoadedVersion } | { status: "none" } | { status: "unavailable" };
 
@@ -82,4 +83,24 @@ export async function versionOwnerEmailForLead(access: TeamAccess, versionId: st
   } catch {
     return null;
   }
+}
+
+/**
+ * email -> the current version of that person's primary profile, read with the service role (a lead's or People Partner's send:
+ * the caller has already checked, lib/shareAccess.ts, that these people are theirs to share). People without one are left out.
+ */
+export async function primaryVersionIdsViaService(emails: string[]): Promise<Map<string, string>> {
+  const rows = await createLeadProfileSource().primaryVersionIds(emails);
+  return new Map(rows.map((r) => [r.email.toLowerCase(), r.versionId]));
+}
+
+/**
+ * Shares primary profiles' current versions as `senderEmail` through the service-role function (leads and People Partners; the
+ * caller has checked the targets, the database re-checks the versions). Throws ForbiddenError, ShareInvalidError or
+ * SharingUnavailableError (lib/db/sharesCore.ts mapShareError); returns how many shares were made.
+ */
+export async function shareVersionsViaService(senderEmail: string, versionIds: string[], recipients: string[], message: string): Promise<number> {
+  const res = await createLeadProfileSource().shareVersions(senderEmail, versionIds, recipients, message);
+  if (!res.ok) mapShareError(res);
+  return res.ok ? res.count : 0;
 }

@@ -33,7 +33,7 @@ export default function SiteNav({ user }: { user?: NavUser | null }) {
   const canAdminister = user?.role === "admin";
   const LINKS: NavLink[] = canManage
     ? [
-        { href: "/manage", label: "Profile Hub" },
+        { href: "/manage", label: "Profile Hub", badge: user?.unreadShares },
         { href: home, label: "Generator" },
         { href: "/profiles", label: "My Profiles" },
         { href: `${home}/instructions`, label: "Instructions" },
@@ -102,6 +102,7 @@ export default function SiteNav({ user }: { user?: NavUser | null }) {
                   }`}
                 >
                   {link.label}
+                  {link.badge ? <span className="ml-1.5 bg-brand-500 px-1.5 text-[11px] font-semibold leading-4 text-white" aria-label={`${link.badge} new`} data-nav-badge>{link.badge}</span> : null}
                   {active && <span className="absolute inset-x-3 -bottom-[13px] h-0.5 bg-brand-500" />}
                 </Link>
               );

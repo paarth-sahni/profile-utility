@@ -59,6 +59,19 @@ RPCs `save_profile_version`, `submit_profile_version`, `set_primary_profile`; se
 
 ## 4. Recent changes (newest first)
 
+- **2026-12-08** Sharing inside the app, user activity columns and the People Partner role (details and the SQL to run on the hosted
+  project: `docs/SHARING.md`). (a) **Share**: a saved version (a snapshot) can be shared with any employee by email; recipients see it
+  under Profile Hub -> **Shared with you** (a third scope next to My team / All; the three-way switch sits in the Hub header level with the title, `components/ScopeSwitch.tsx`, and the toolbar below keeps only the search and filter chips; unread count on the nav link), open it at
+  `/shared/<id>` read-only and download the PDF; the sender can revoke. Owners share from My Profiles / the profile page; managers,
+  admins, leads (their team) and People Partners from the Hub's selection bar (**Share in app**). Nothing is emailed. Table
+  `profile_shares` has no write grants; everything goes through functions (`supabase/migrations/20261208120200_profile_shares.sql`);
+  who may send what is `lib/shareAccess.ts` + `lib/shareSend.ts`; routes `app/api/shares`, `app/api/people`; `proxy.ts` matcher extended.
+  (b) **`last_login_at` / `last_updated_at`** on `app_users` (set by `touch_last_login()` from the OAuth callback and by a trigger on
+  profile saves; the `app_users` guard trigger now ignores those two columns; nobody can write them through the API).
+  (c) **People Partner** role (`app_role` enum value, its own migration; lead-level access in `lib/teamAccess.ts`, default scope "All").
+  (d) `/manage` is also open to anyone who has been shared something (they see only that). (e) Team URLs now always carry `scope=`.
+  Migrations must be run on the HOSTED project (the one `.env.local` points at), the role one on its own first.
+
 - **2026-12-07** Profile Hub, phase 1 of the manager-view requirements. (a) **External downloads carry no IB code**: the file name
   `<IBCode>_<Name>_<Role>_InfoBeans.pdf` is now internal only; an external profile is `<Name>_<Role>_InfoBeans.pdf` and the Teams
   owner lookup is not even made (`lib/pdfHandler.ts`). (b) **My Profiles / Profile Hub no longer turn the header internal** after

@@ -3,9 +3,9 @@
 /**
  * Purpose: the Profile Hub team list's table. It gets every person who matches the filters and does the rest in the browser:
  * Name and IB code sort with arrows in their headers (click to sort, click again to reverse; Name A-Z by default), the rows are
- * paged (10 / 25 / 50 / 100 per page), and a checkbox per person lets several be picked for a later action (sending by email is a
- * later phase: its button is shown disabled). Only people who have a primary profile can be picked: there is nothing to send for
- * the others. The sort and the page size are kept while the filters change; the page goes back to 1 (`resetKey` changes with the
+ * paged (10 / 25 / 50 / 100 per page), and a checkbox per person lets several be picked and shared inside the app ("Share in app":
+ * components/ShareDialog.tsx; the server decides who may share whom, lib/shareAccess.ts). Only people who have a primary profile can
+ * be picked: there is nothing to share for the others. The sort and the page size are kept while the filters change; the page goes back to 1 (`resetKey` changes with the
  * filters). The selection lives in this component's memory ONLY (never in the address or in storage: emails are personal data),
  * works across pages ("Select all N" in the bar picks everyone who matches and has a profile), and survives filter changes, also
  * when a filter matches nobody (`empty` is shown instead of the table). Picked people no longer in the list are counted as
@@ -13,7 +13,10 @@
  */
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DEFAULT_PAGE_SIZE, PAGE_SIZES, pageCount, pageList, sortRows, type SortDir, type SortKey, type TeamRow } from "@/lib/teamTable";
+import Pager from "@/components/Pager";
+import ShareDialog from "@/components/ShareDialog";
+import { MAX_PROFILES } from "@/lib/shares";
+import { DEFAULT_PAGE_SIZE, pageCount, sortRows, type SortDir, type SortKey, type TeamRow } from "@/lib/teamTable";
 
 export type { TeamRow } from "@/lib/teamTable";
 
@@ -47,6 +50,7 @@ export default function TeamTable({ rows, caption, empty, resetKey }: { rows: Te
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [page, setPage] = useState(1);
   const [seenKey, setSeenKey] = useState(resetKey);
+  const [sharing, setSharing] = useState<string[] | null>(null); // the people being shared (a snapshot taken when the dialog opens)
   const headerBox = useRef<HTMLInputElement>(null);
 
   // new filters: back to the first page
@@ -174,61 +178,19 @@ export default function TeamTable({ rows, caption, empty, resetKey }: { rows: Te
             </table>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border border-t-0 border-gray-200 bg-white px-3 py-2 text-xs text-ink-light" data-team-pager>
-            <span aria-live="polite">
-              <span className="font-medium text-ink-dark">
-                {fmt(from + 1)}–{fmt(from + visible.length)}
-              </span>{" "}
-              of {fmt(sorted.length)}
-            </span>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <label className="flex items-center gap-2">
-                Rows
-                <select
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setPage(1);
-                  }}
-                  className="h-8 border border-gray-300 bg-white px-2 text-sm text-ink-dark focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus"
-                >
-                  {PAGE_SIZES.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {pages > 1 && (
-                <nav aria-label="Pages" className="flex items-center gap-1">
-                  <button type="button" onClick={() => setPage(current - 1)} disabled={current === 1} aria-label="Previous page" className="h-8 border border-gray-300 bg-white px-2.5 text-sm text-ink-dark hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-white">
-                    ‹
-                  </button>
-                  {pageList(current, pages).map((p, i) =>
-                    p === "gap" ? (
-                      <span key={`g${i}`} className="px-1" aria-hidden="true">
-                        …
-                      </span>
-                    ) : (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => setPage(p)}
-                        aria-label={`Page ${p}`}
-                        aria-current={p === current ? "page" : undefined}
-                        className={`h-8 min-w-8 border px-2 text-sm ${p === current ? "border-brand-500 bg-brand-500 font-medium text-white" : "border-gray-300 bg-white text-ink-dark hover:bg-gray-50"}`}
-                      >
-                        {p}
-                      </button>
-                    ),
-                  )}
-                  <button type="button" onClick={() => setPage(current + 1)} disabled={current === pages} aria-label="Next page" className="h-8 border border-gray-300 bg-white px-2.5 text-sm text-ink-dark hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-white">
-                    ›
-                  </button>
-                </nav>
-              )}
-            </div>
-          </div>
+          <Pager
+            from={from}
+            shown={visible.length}
+            total={sorted.length}
+            page={current}
+            pages={pages}
+            pageSize={pageSize}
+            onPage={setPage}
+            onPageSize={(n) => {
+              setPageSize(n);
+              setPage(1);
+            }}
+          />
         </>
       )}
 
@@ -246,10 +208,26 @@ export default function TeamTable({ rows, caption, empty, resetKey }: { rows: Te
           <button type="button" onClick={() => setSelected(new Set())} className="font-medium text-brand-600 hover:underline">
             Clear
           </button>
-          <button type="button" disabled title="Coming soon" className="ml-auto border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-ink-light opacity-60">
-            Send by email
+          <button
+            type="button"
+            onClick={() => setSharing([...selected])}
+            disabled={selected.size > MAX_PROFILES}
+            title={selected.size > MAX_PROFILES ? `Select up to ${MAX_PROFILES} profiles to share at once` : undefined}
+            className="ml-auto bg-brand-500 px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
+            data-team-share
+          >
+            Share in app
           </button>
         </div>
+      )}
+
+      {sharing && (
+        <ShareDialog
+          source={{ ownerEmails: sharing }}
+          summary={sharing.length === 1 ? "1 profile" : `${sharing.length} profiles`}
+          onClose={() => setSharing(null)}
+          onShared={() => setSelected(new Set())}
+        />
       )}
     </>
   );

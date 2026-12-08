@@ -3,7 +3,8 @@
  * nothing from the browser is trusted.
  *   - staff: app role manager or admin. Team list, and any active employee's primary profile.
  *   - lead: anyone with at least one reportee in the Teams data (lib/teamsClient.ts hasReportees), even with app role
- *     team_member (or checker). The same as staff.
+ *     team_member (or checker). The same as staff. A People Partner (HR) has the same access whether or not anyone reports to them
+ *     (their role comes from the database, not from the Teams data); the team list then offers everyone, not only "my team".
  *   - member: everyone else. No team list; only their own profile link.
  * When the Teams data is unavailable nobody is a lead: a team member keeps only their own access; managers and admins keep
  * theirs. Pure decisions here (unit-tested in lib/teamAccess.test.ts); accessFor() asks the Teams data. Server-only.
@@ -15,9 +16,11 @@ export type AccessLevel = "staff" | "lead" | "member";
 export type TeamAccess = { level: AccessLevel; teamsAvailable: boolean };
 
 export const isStaffRole = (role: string): boolean => role === "manager" || role === "admin";
+export const isPeoplePartner = (role: string): boolean => role === "people_partner";
 
 /** The access of a user with this app role, given whether the Teams data says people report to them. */
 export function decideAccess(role: string, reportees: TeamsResult<boolean>): TeamAccess {
+  if (isPeoplePartner(role)) return { level: "lead", teamsAvailable: reportees.ok };
   const staff = isStaffRole(role);
   if (!reportees.ok) return { level: staff ? "staff" : "member", teamsAvailable: false };
   return { level: staff ? "staff" : reportees.data ? "lead" : "member", teamsAvailable: true };

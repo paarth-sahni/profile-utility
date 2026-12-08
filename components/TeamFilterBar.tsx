@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * Purpose: the toolbar of the Profile Hub team list, one compact row that wraps on narrow screens: the "My team / All team
- * members" switch, a short search (name, IB code, role, job title, technology) and the five filters as chips (Delivery unit,
- * Department, Role, Experience, Technology: components/FilterPill.tsx; a chip shows its value once set and clears with its ×).
- * Nothing to submit: a pick applies at once, typing in the search box after a short pause. Experience and Technology come from
- * people's primary profiles: when those could not be read their chips are disabled. The filters live in the URL (?scope=, ?du=,
- * ?dept=, ?role=, ?exp=, ?tech=, ?q=), so the page can be bookmarked or shared, and the list itself is still rendered on the server
- * (components/TeamList.tsx). The parent gives this component a `key` built from scope and the chip values, so a change made
- * elsewhere on the page (the "Show all team members" link) resets the toolbar to match the URL, while typing never remounts it.
+ * Purpose: the toolbar of the Profile Hub team list, one compact row that wraps on narrow screens: a short search (name, IB code,
+ * role, job title, technology) and the five filters as chips (Delivery unit, Department, Role, Experience, Technology:
+ * components/FilterPill.tsx; a chip shows its value once set and clears with its ×). The My team / All / Shared with you switch is not
+ * here: it sits in the page header, level with the title (components/ScopeSwitch.tsx). Nothing to submit: a pick applies at once,
+ * typing in the search box after a short pause. Experience and Technology come from people's primary profiles: when those could not
+ * be read their chips are disabled. The filters live in the URL (?scope=, ?du=, ?dept=, ?role=, ?exp=, ?tech=, ?q=), so the page can
+ * be bookmarked or shared, and the list itself is still rendered on the server (components/TeamList.tsx). The parent gives this
+ * component a `key` built from the scope and the chip values, so a change made elsewhere on the page resets the toolbar to match
+ * the URL, while typing never remounts it.
  */
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -59,22 +60,6 @@ export default function TeamFilterBar({ initial, deliveryUnits, departments, rol
   return (
     <div className={`border border-gray-200 bg-white p-2.5 shadow-sm ${pending ? "opacity-70" : ""}`} data-team-filters aria-busy={pending}>
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Show" className="flex">
-          {(["mine", "all"] as const).map((scope) => {
-            const on = filters.scope === scope;
-            return (
-              <button
-                key={scope}
-                type="button"
-                aria-pressed={on}
-                onClick={() => change({ scope })}
-                className={`h-8 border px-3 text-sm font-medium first:border-r-0 ${on ? "border-brand-500 bg-brand-500 text-white" : "border-gray-300 bg-white text-ink hover:bg-gray-50"}`}
-              >
-                {scope === "mine" ? "My team" : "All"}
-              </button>
-            );
-          })}
-        </div>
         <div className="relative w-full sm:w-60">
           <svg viewBox="0 0 16 16" className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" aria-hidden="true">
             <circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.5" fill="none" />

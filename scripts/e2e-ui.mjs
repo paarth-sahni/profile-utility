@@ -1177,7 +1177,14 @@ await t.scenario("Teams data (mock): /profile/<ib_code> and the Profile Hub team
   check("manager: a checkbox per person; disabled for people without a profile", boxes.disabled >= 1 && boxes.enabled >= 1 && !(await ev("!!document.querySelector('[data-team-selection]')")), JSON.stringify(boxes));
   await ev("document.querySelector('input[data-team-select]:not(:disabled)').click()");
   await waitFor("!!document.querySelector('[data-team-selection]')", "selection bar");
-  check("manager: picking a person shows '1 selected' and a disabled Send by email", (await ev("document.querySelector('[data-team-selection]').textContent")).includes("1 selected") && (await ev("[...document.querySelectorAll('[data-team-selection] button')].find(b=>b.textContent.trim()==='Send by email')?.disabled")) === true);
+  check("manager: picking a person shows '1 selected' and an enabled Share in app", (await ev("document.querySelector('[data-team-selection]').textContent")).includes("1 selected") && (await ev("[...document.querySelectorAll('[data-team-selection] button')].find(b=>b.textContent.trim()==='Share in app')?.disabled")) === false);
+  // the share dialog opens from the bar, shares nothing until someone is chosen, and closes without sharing on Cancel
+  await ev("document.querySelector('[data-team-share]').click()");
+  await waitFor("!!document.querySelector('dialog[data-share-dialog][open]')", "share dialog");
+  check("manager: the share dialog says nothing is emailed, and Share waits for a recipient", (await ev("document.querySelector('dialog[data-share-dialog]').textContent")).includes("nothing is emailed") && (await ev("document.querySelector('[data-share-submit]').disabled")) === true);
+  await ev("[...document.querySelectorAll('dialog[data-share-dialog] button')].find(b=>b.textContent.trim()==='Cancel').click()");
+  await sleep(200);
+  check("manager: Cancel closes the dialog and keeps the selection", !(await ev("!!document.querySelector('dialog[data-share-dialog]')")) && (await ev("document.querySelector('[data-team-selection]').textContent")).includes("1 selected"));
   await ev("[...document.querySelectorAll('[data-team-selection] button')].find(b=>b.textContent.trim()==='Clear')?.click()");
   await sleep(200);
   check("manager: Clear empties the selection", !(await ev("!!document.querySelector('[data-team-selection]')")));
