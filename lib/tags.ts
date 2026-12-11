@@ -46,3 +46,17 @@ export function hasOpenBracket(text: string): boolean {
   }
   return depth > 0;
 }
+
+/**
+ * Renames the item at `index` (a position in the trimmed list). The text stays ONE item (no splitting on commas). Blank text removes
+ * the item, and text equal (any case) to another item removes this one too, so the list never holds duplicates.
+ */
+export function renameTag(existing: string[], index: number, text: string): string[] {
+  const clean = existing.map((t) => t.trim()).filter(Boolean);
+  if (index < 0 || index >= clean.length) return clean;
+  const next = text.replace(/\s+/g, " ").trim();
+  if (!next) return clean.filter((_, j) => j !== index);
+  const key = next.toLowerCase();
+  if (clean.some((t, j) => j !== index && t.toLowerCase() === key)) return clean.filter((_, j) => j !== index);
+  return clean.map((t, j) => (j === index ? next : t));
+}

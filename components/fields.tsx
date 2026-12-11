@@ -3,7 +3,7 @@
 import { createContext, ReactNode, useContext, useId, useRef, useState } from "react";
 import { acceptRatingInput } from "@/lib/rating";
 import { isNAValue } from "@/lib/schemas";
-import { addTags, hasOpenBracket, splitTags } from "@/lib/tags";
+import { addTags, hasOpenBracket, renameTag, splitTags } from "@/lib/tags";
 import ConfirmButton from "./ConfirmButton";
 import DragHandle, { startReorderDrag } from "./reorder";
 
@@ -638,7 +638,8 @@ export function RemovedSection({ title, onRestore }: { title: string; onRestore:
  * dashed "+ Add a new <item>" button under them. The button opens a small input: Enter adds what was typed and keeps the
  * input open for the next one; pasting "a, b, c" adds all of them; blanks and duplicates (any case) are skipped. Escape
  * closes it and drops what was typed; clicking away closes it and keeps what was typed. Chips are reordered by dragging
- * (the grip on the left or the chip itself) or with the arrow keys on the grip. The data is still a plain string[].
+ * (the grip on the left or the chip itself) or with the arrow keys on the grip. A chip is edited with its pencil or by double-clicking
+ * it: Enter or clicking away saves, Escape cancels, and emptying it removes it. The data is still a plain string[].
  */
 export function TagInput({
   label,
@@ -690,6 +691,7 @@ export function TagInput({
               problem={chipProblems.includes(t)}
               onMove={(from, to) => onChange(moveItem(tags, from, to))}
               onRemove={() => onChange(tags.filter((_, j) => j !== i))}
+              onRename={(next) => onChange(renameTag(tags, i, next))}
             />
           ))}
         </div>
@@ -744,7 +746,7 @@ export function TagInput({
   );
 }
 
-/** One chip: grip (drag, or arrow keys), the text, and ✕. The chip's body drags too, through its grip. */
+/** One chip: grip (drag, or arrow keys), the text, a pencil (or double-click) to edit it, and ✕. The chip's body drags too, through its grip. */
 function Chip({
   text,
   index,
@@ -752,6 +754,7 @@ function Chip({
   problem,
   onMove,
   onRemove,
+  onRename,
 }: {
   text: string;
   index: number;
@@ -759,20 +762,70 @@ function Chip({
   problem: boolean;
   onMove: (from: number, to: number) => void;
   onRemove: () => void;
+  /** The edited text (blank removes the chip; the caller keeps the list free of duplicates). */
+  onRename: (next: string) => void;
 }) {
   const grip = useRef<HTMLSpanElement>(null);
   const movable = length > 1;
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(text);
+  // set by Escape, so the blur that follows as the input goes away does not save the text Escape dropped
+  const cancelled = useRef(false);
+
+  const startEdit = () => {
+    cancelled.current = false;
+    setValue(text);
+    setEditing(true);
+  };
+  const finish = (save: boolean) => {
+    setEditing(false);
+    if (save && value.trim() !== text) onRename(value);
+  };
+
+  if (editing) {
+    return (
+      <input
+        type="text"
+        autoFocus
+        data-chip-edit
+        value={value}
+        aria-label={`Edit ${text}`}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            finish(true);
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            cancelled.current = true;
+            finish(false);
+          }
+        }}
+        onBlur={() => {
+          if (!cancelled.current) finish(true);
+        }}
+        className="h-[28px] min-w-[120px] max-w-full border border-focus bg-white px-2 text-xs text-ink [field-sizing:content] focus:outline-none focus:ring-1 focus:ring-focus"
+      />
+    );
+  }
+
   return (
     <span
       data-reorder-item
       data-reorder-axis="x"
       data-chip
+      title="Double-click to edit"
+      onDoubleClick={(e) => {
+        if ((e.target as HTMLElement).closest("button:not([data-drag-handle])")) return;
+        startEdit();
+      }}
       onPointerDown={(e) => {
         const handle = grip.current?.querySelector<HTMLElement>("[data-drag-handle]");
-        if (!movable || !handle || (e.target as HTMLElement).closest("button")) return; // the grip and ✕ handle their own presses
+        if (!movable || !handle || (e.target as HTMLElement).closest("button")) return; // the grip, pencil and ✕ handle their own presses
         startReorderDrag(e, handle, onMove, "wrap");
       }}
-      className={`inline-flex select-none items-center gap-1 py-1 pl-1 pr-2.5 text-xs text-ink ring-1 transition-[scale] ${
+      className={`inline-flex select-none items-center gap-1 py-1 pl-1 pr-2 text-xs text-ink ring-1 transition-[scale] ${
         movable ? "cursor-grab touch-none active:cursor-grabbing" : ""
       } ${problem ? "bg-brand-100 font-semibold text-brand-700 ring-brand-500" : "bg-cream ring-hairline"}`}
     >
@@ -780,7 +833,19 @@ function Chip({
         <DragHandle index={index} length={length} onMove={onMove} label={text} layout="wrap" icon="grip" />
       </span>
       {text}
-      <button type="button" aria-label={`Remove ${text}`} onClick={onRemove} className="ml-0.5 text-gray-400 transition hover:text-brand-600">
+      <button
+        type="button"
+        aria-label={`Edit ${text}`}
+        title="Edit"
+        onClick={startEdit}
+        className="ml-0.5 p-0.5 text-gray-400 transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+        </svg>
+      </button>
+      <button type="button" aria-label={`Remove ${text}`} title="Remove" onClick={onRemove} className="p-0.5 text-gray-400 transition hover:text-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
         ✕
       </button>
     </span>

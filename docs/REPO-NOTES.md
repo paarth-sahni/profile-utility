@@ -201,3 +201,6 @@ RPCs `save_profile_version`, `submit_profile_version`, `set_primary_profile`; se
 - **Teams data in production** needs Python 3.10+ with pymssql on the server, `ops/teams_db.py` deployed next to the
   standalone server (the build does not copy `ops/`), the `TEAMS_SQL_*` settings, and the service-role key for leads to open
   other people's profiles. Everything falls back when it is missing (PDF names without the IB code, "Team list unavailable").
+
+## 2026-12-09 — Share in app from Search profiles
+- Profile Hub > Search profiles (managers and admins only) now has a checkbox per result, "Select all" and a selection bar with "Share in app" (`components/SearchResults.tsx`), the same dialog and the same server-checked path as the team list (`POST /api/shares` with `ownerEmails`; managers and admins resolve each person's primary profile with their own session, so nothing new is needed in the database). A row without an owner email cannot be picked. Not yet seen in a browser.

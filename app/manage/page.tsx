@@ -10,8 +10,8 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import ManageAccessDenied from "@/components/ManageAccessDenied";
-import { PrimaryBadge } from "@/components/MarkPrimaryButton";
 import PageHero from "@/components/PageHero";
+import SearchResults from "@/components/SearchResults";
 import ScopeSwitch from "@/components/ScopeSwitch";
 import SharedList from "@/components/SharedList";
 import TeamList from "@/components/TeamList";
@@ -113,7 +113,7 @@ export default async function ManagePage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="w-full text-ink">
-      <PageHero title="Profile Hub" subtitle="Search team members by name. Each shows their primary profile. Read-only." compact align="left" action={tabs} />
+      <PageHero title="Profile Hub" subtitle="Search team members by name. Each shows their primary profile. Tick profiles to share them in the app." compact align="left" action={tabs} />
 
       <main className="page-container pb-8 pt-3">
         <Form action="/manage" className="flex flex-wrap items-end gap-3">
@@ -150,24 +150,17 @@ export default async function ManagePage({ searchParams }: { searchParams: Promi
               <p className="mb-3 text-sm text-ink-light">
                 {q ? `${results.length} ${results.length === 1 ? "result" : "results"} for “${q}”` : "Most recently updated team members"}
               </p>
-              <ul className="divide-y divide-hairline border border-gray-200 bg-white">
-                {results.map((p) => (
-                  <li key={p.id}>
-                    <Link href={`/manage/${p.id}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-gray-50">
-                      <div className="min-w-0">
-                        <p className="flex items-center gap-2 font-medium text-ink-dark">
-                          <span className="truncate">{profileDisplayName(p.candidateName, p.jobTitle, p.ownerEmail ? codes.get(p.ownerEmail.toLowerCase()) : null)}</span>
-                          {p.isPrimary && <PrimaryBadge />}
-                        </p>
-                        <p className="truncate text-xs text-ink-light">
-                          owner {p.ownerName || p.ownerEmail || "unknown"}
-                        </p>
-                      </div>
-                      <span className="text-xs text-ink-light">{fmt(p.updatedAt)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <SearchResults
+                rows={results.map((p) => ({
+                  id: p.id,
+                  href: `/manage/${p.id}`,
+                  name: profileDisplayName(p.candidateName, p.jobTitle, p.ownerEmail ? codes.get(p.ownerEmail.toLowerCase()) : null),
+                  owner: p.ownerName || p.ownerEmail || "unknown",
+                  email: p.ownerEmail ? p.ownerEmail.trim().toLowerCase() : "",
+                  updated: fmt(p.updatedAt),
+                  primary: p.isPrimary,
+                }))}
+              />
             </>
           )}
         </div>
