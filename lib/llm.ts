@@ -51,6 +51,14 @@ const sleep = (ms: number, signal?: AbortSignal) =>
  */
 export const takesReasoningEffort = (model: string): boolean => !model.trim().toLowerCase().startsWith("claude");
 
+/**
+ * OpenAI reasoning models (GPT-5 family, o-series) behind the gateway refuse any temperature but 1 while reasoning_effort is set
+ * ("gpt-5.4-mini doesn't support temperature=0 while reasoning is active"). So temperature is left out for them (the model then
+ * uses its default) and sent for every other model, gpt-oss included.
+ */
+export const takesTemperature = (model: string): boolean =>
+  !/^(?:openai\/)?(?:gpt-5|o[1-9])(?:[.\-]|$)/.test(model.trim().toLowerCase());
+
 type ResponseFormat = OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming["response_format"];
 
 async function request(args: CompleteJsonArgs, responseFormat: ResponseFormat, system: string): Promise<string> {
@@ -58,7 +66,7 @@ async function request(args: CompleteJsonArgs, responseFormat: ResponseFormat, s
   const res = await client().chat.completions.create(
     {
       model: args.model,
-      temperature: args.temperature ?? 0.2,
+      ...(takesTemperature(args.model) ? { temperature: args.temperature ?? 0.2 } : {}),
       ...(takesReasoningEffort(args.model) ? { reasoning_effort: args.reasoningEffort ?? cfg.reasoningEffort } : {}),
       max_completion_tokens: args.maxTokens ?? 8000,
       response_format: responseFormat,

@@ -127,3 +127,18 @@ test("reasoning_effort is sent for gpt-oss models and left out for Claude models
   assert.ok(!("reasoning_effort" in claudeDefault), "none either when it would come from the config default");
   assert.equal(claudeDefault.temperature, 0.2, "default temperature unchanged");
 });
+
+test("temperature is left out for OpenAI reasoning models (gpt-5.x, o-series) and sent for gpt-oss and others", async () => {
+  const { completeJson, takesTemperature } = await import("./llm");
+  replies = [ok('{"name":"A"}'), ok('{"name":"B"}'), ok('{"name":"C"}')];
+  await completeJson({ ...base, model: "gpt-5.4-mini", reasoningEffort: "low", temperature: 0 });
+  await completeJson({ ...base, model: "openai/gpt-oss-120b", reasoningEffort: "low", temperature: 0 });
+  await completeJson({ ...base, model: "accounts/fireworks/models/glm-5p3-flash" });
+  const [gpt5, gptOss, glm] = requests;
+  assert.ok(!("temperature" in gpt5), "no temperature for gpt-5.4-mini");
+  assert.equal(gpt5.reasoning_effort, "low", "reasoning_effort still sent");
+  assert.equal(gptOss.temperature, 0, "gpt-oss keeps temperature");
+  assert.equal(glm.temperature, 0.2, "other models keep the default temperature");
+  for (const m of ["gpt-5", "gpt-5.4-mini", "openai/gpt-5.4-mini", "o3", "o4-mini", " GPT-5-nano "]) assert.equal(takesTemperature(m), false, m);
+  for (const m of ["gpt-oss-120b", "openai/gpt-oss-20b", "gpt-4o", "deepseek-v4p1-flash", "claude-haiku-4-5", "ollama/o1x"]) assert.equal(takesTemperature(m), true, m);
+});
