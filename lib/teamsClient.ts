@@ -47,7 +47,8 @@ const defaultRunner: Runner = (args, timeoutMs) =>
   new Promise((resolve, reject) => {
     const python = process.env.TEAMS_DB_PYTHON?.trim() || "python3";
     const script = process.env.TEAMS_DB_SCRIPT?.trim() || path.join(process.cwd(), "ops", "teams_db.py");
-    execFile(python, [script, ...args], { env: childEnv(), timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, shell: false, windowsHide: true }, (error, stdout) => {
+    // turbopackIgnore: the script path is only known at run time; without it the build traces the whole project into the server
+    execFile(/*turbopackIgnore: true*/ python, [script, ...args], { env: childEnv(), timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, shell: false, windowsHide: true }, (error, stdout) => {
       // the script prints {"error": "<code>"} on failure: keep the code, never the driver's message (it is not printed anyway)
       if (error) {
         let code = error.killed ? "timeout" : "script_failed";
