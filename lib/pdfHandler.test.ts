@@ -150,6 +150,18 @@ test("file name: IBCode_NameSurname_Role_InfoBeans.pdf with the owner's IB code,
   assert.equal(fileNameOf(res), "AshaRao_Engineer_InfoBeans.pdf");
 });
 
+test("file name: an external profile never carries the IB code, and the owner lookup is not even made", async () => {
+  const asked: string[] = [];
+  const { deps } = setup({ ownerIbCode: async (userId) => (asked.push(userId), "ib1234") });
+  const res = await handlePdfPost(request({ template: "external", data: EXTERNAL }), deps);
+  assert.equal(res.status, 200);
+  assert.equal(fileNameOf(res), "AshaRao_Engineer_InfoBeans.pdf");
+  assert.deepEqual(asked, [], "no Teams lookup for an external profile");
+  const download = await handlePdfPost(request({ template: "external", data: EXTERNAL, consent: { action: "download", accepted: true } }), deps);
+  assert.equal(fileNameOf(download), "AshaRao_Engineer_InfoBeans.pdf", "a download is named the same way");
+  assert.deepEqual(asked, []);
+});
+
 test("a versionId that is not a version id is a bad request (before anything runs)", async () => {
   const { deps, calls } = setup();
   const res = await handlePdfPost(request({ template: "internal", data: INTERNAL, versionId: "../x" }), deps);

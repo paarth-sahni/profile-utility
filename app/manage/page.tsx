@@ -10,14 +10,17 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import ManageAccessDenied from "@/components/ManageAccessDenied";
-import { PrimaryBadge } from "@/components/MarkPrimaryButton";
 import PageHero from "@/components/PageHero";
+import SearchResults from "@/components/SearchResults";
+import ScopeSwitch from "@/components/ScopeSwitch";
+import SharedList from "@/components/SharedList";
 import TeamList from "@/components/TeamList";
 import { getCurrentUser } from "@/lib/auth";
 import { ForbiddenError, searchProfilesByName, type ManagedProfileSummary } from "@/lib/db/profiles";
+import { shareCountsSafe } from "@/lib/db/shares";
 import { profileDisplayName } from "@/lib/docxReady";
 import { ibCodesByEmail } from "@/lib/ownerCodes";
-import { accessFor, canSeeTeamList, isStaffRole } from "@/lib/teamAccess";
+import { accessFor, canSeeTeamList, isPeoplePartner, isStaffRole } from "@/lib/teamAccess";
 import { parseTeamFilters } from "@/lib/teamList";
 import { teams } from "@/lib/teamsClient";
 import { redirect } from "next/navigation";
@@ -32,36 +35,62 @@ export default async function ManagePage({ searchParams }: { searchParams: Promi
   if (!user) redirect("/login?next=/manage");
   const staff = isStaffRole(user.role);
   const access = await accessFor(user, teams);
-  if (!staff && !canSeeTeamList(access)) return <ManageAccessDenied />;
+  const teamAccess = staff || canSeeTeamList(access);
+  const shares = await shareCountsSafe();
+  // someone with no team list still gets the Hub once something has been shared with them (and sees only that)
+  if (!teamAccess && shares.received === 0) return <ManageAccessDenied />;
 
   const sp = await searchParams;
+  const sharedView = sp.view === "sent" ? "sent" : "received";
+  if (!teamAccess) {
+    return (
+      <div className="w-full text-ink">
+        <PageHero title="Profile Hub" subtitle="Profiles shared with you." compact align="left" />
+        <main className="page-container pb-8 pt-3">
+          <SharedList view={sharedView} unread={shares.unread} />
+        </main>
+      </div>
+    );
+  }
   // the team list by default; the search when asked for, or for an old /manage?q=... link
   const tab = staff && (sp.tab === "search" || (sp.tab === undefined && sp.q !== undefined)) ? "search" : "team";
-  const tabs = (
-    <nav aria-label="Profile Hub" className="mb-5 flex gap-1 border-b border-gray-200">
+  // Team list / Search profiles: a switch in the header, above the scope switch (which belongs to the team list)
+  const tabs = staff ? (
+    <nav aria-label="Profile Hub" className="flex gap-5">
       {[
         { id: "team", label: "Team list", href: "/manage?tab=team" },
-        ...(staff ? [{ id: "search", label: "Search profiles", href: "/manage?tab=search" }] : []),
+        { id: "search", label: "Search profiles", href: "/manage?tab=search" },
       ].map((t) => (
         <Link
           key={t.id}
           href={t.href}
           aria-current={tab === t.id ? "page" : undefined}
-          className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${tab === t.id ? "border-brand-500 text-ink-dark" : "border-transparent text-ink-light hover:text-ink"}`}
+          className={`border-b-2 pb-1 text-sm font-medium ${tab === t.id ? "border-brand-500 text-ink-dark" : "border-transparent text-ink-light hover:text-ink"}`}
         >
           {t.label}
         </Link>
       ))}
     </nav>
-  );
+  ) : null;
 
   if (tab === "team") {
+    const filters = parseTeamFilters(sp, isPeoplePartner(user.role) ? "all" : "mine");
     return (
       <div className="w-full text-ink">
-        <PageHero title="Profile Hub" subtitle="View all your team members’ profiles in one place." compact align="left" />
-        <main className="page-container pb-10 pt-5">
-          {tabs}
-          <TeamList user={user} access={access} filters={parseTeamFilters(sp)} />
+        <PageHero
+          title="Profile Hub"
+          subtitle="View all your team members’ profiles in one place."
+          compact
+          align="left"
+          action={
+            <div className="flex flex-col gap-3 sm:items-end">
+              {tabs}
+              <ScopeSwitch filters={filters} sharedUnread={shares.unread} />
+            </div>
+          }
+        />
+        <main className="page-container pb-8 pt-3">
+          <TeamList user={user} access={access} filters={filters} sharedView={sharedView} sharedUnread={shares.unread} />
         </main>
       </div>
     );
@@ -84,10 +113,9 @@ export default async function ManagePage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="w-full text-ink">
-      <PageHero title="Profile Hub" subtitle="Search team members by name. Each shows their primary profile. Read-only." compact align="left" />
+      <PageHero title="Profile Hub" subtitle="Search team members by name. Each shows their primary profile. Tick profiles to share them in the app." compact align="left" action={tabs} />
 
-      <main className="page-container pb-10 pt-5">
-        {tabs}
+      <main className="page-container pb-8 pt-3">
         <Form action="/manage" className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="tab" value="search" />
           <div className="min-w-[14rem] flex-1">
@@ -122,24 +150,17 @@ export default async function ManagePage({ searchParams }: { searchParams: Promi
               <p className="mb-3 text-sm text-ink-light">
                 {q ? `${results.length} ${results.length === 1 ? "result" : "results"} for “${q}”` : "Most recently updated team members"}
               </p>
-              <ul className="divide-y divide-hairline border border-gray-200 bg-white">
-                {results.map((p) => (
-                  <li key={p.id}>
-                    <Link href={`/manage/${p.id}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-gray-50">
-                      <div className="min-w-0">
-                        <p className="flex items-center gap-2 font-medium text-ink-dark">
-                          <span className="truncate">{profileDisplayName(p.candidateName, p.jobTitle, p.ownerEmail ? codes.get(p.ownerEmail.toLowerCase()) : null)}</span>
-                          {p.isPrimary && <PrimaryBadge />}
-                        </p>
-                        <p className="truncate text-xs text-ink-light">
-                          owner {p.ownerName || p.ownerEmail || "unknown"}
-                        </p>
-                      </div>
-                      <span className="text-xs text-ink-light">{fmt(p.updatedAt)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <SearchResults
+                rows={results.map((p) => ({
+                  id: p.id,
+                  href: `/manage/${p.id}`,
+                  name: profileDisplayName(p.candidateName, p.jobTitle, p.ownerEmail ? codes.get(p.ownerEmail.toLowerCase()) : null),
+                  owner: p.ownerName || p.ownerEmail || "unknown",
+                  email: p.ownerEmail ? p.ownerEmail.trim().toLowerCase() : "",
+                  updated: fmt(p.updatedAt),
+                  primary: p.isPrimary,
+                }))}
+              />
             </>
           )}
         </div>

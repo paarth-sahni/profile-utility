@@ -7,7 +7,7 @@
  * check passed and the PDF was made. The Word template is filled exactly as in the browser and converted by LibreOffice
  * (lib/pdfRender.ts). The request logic and its order are in lib/pdfHandler.ts (tested with fakes); this file wires the
  * real parts. The file name carries the owner's IB code from the Teams data when there is one (lib/pdfOwner.ts; `versionId`
- * names a saved version, whose owner is read with the user's own session). Nothing is stored and no profile content is
+ * names a saved version, whose owner is read with the user's own session, or, for a profile shared with them, through the share). Nothing is stored and no profile content is
  * logged; the response is not cached. `?purpose=pageBreaks` ("Show page breaks" on Preview) has its own rate limit and a
  * small in-memory cache, and never records consent (lib/pdfHandler.ts).
  */
@@ -16,6 +16,7 @@ import { complianceGate } from "@/lib/compliance/registry";
 import { consentAuditRow } from "@/lib/consent";
 import { PdfCache } from "@/lib/pdfCache";
 import { PDF_RATE_LIMIT, PREVIEW_RATE_LIMIT, handlePdfPost } from "@/lib/pdfHandler";
+import { sharedVersionOwnerEmail } from "@/lib/db/shares";
 import { versionOwnerEmailForLead } from "@/lib/db/teamProfiles";
 import { ownerIbCodeWith } from "@/lib/pdfOwner";
 import { renderProfilePdf } from "@/lib/pdfRender";
@@ -58,7 +59,10 @@ export async function POST(request: Request) {
             if (profile?.owner?.email) return profile.owner.email;
             // a lead may download profiles RLS does not show them (/profile/<ib_code>): the owner through the lead reads
             const user = await getCurrentUser();
-            return user ? versionOwnerEmailForLead(await accessFor(user, teams), id) : null;
+            const viaLead = user ? await versionOwnerEmailForLead(await accessFor(user, teams), id) : null;
+            if (viaLead) return viaLead;
+            // a profile SHARED with the signed-in person (they cannot read the profile row): the owner through the share
+            return sharedVersionOwnerEmail(id).catch(() => null);
           },
           teams,
         },

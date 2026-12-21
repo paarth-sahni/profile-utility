@@ -10,6 +10,7 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { RegistryName } from "../compliance/match";
+import { parseFacetRows, type ProfileFacet } from "../profileFacets";
 import { SyncError } from "./errors";
 import type { ApplyResult, BeginRunInput, FinishRunInput, RegistrySource, SchedulerSource, SchedulerState, SnapshotPayload, SyncDb } from "./types";
 
@@ -102,6 +103,16 @@ export type LeadProfileSource = {
   primaryProfileEmails(emails: string[]): Promise<string[]>;
   /** The owner's email (lower case) of a saved version, or null. */
   versionOwnerEmail(versionId: string): Promise<string | null>;
+  /** Job title, experience line and technologies of the primary profiles among these emails (at most FACET_CHUNK per call). */
+  profileFacets(emails: string[]): Promise<ProfileFacet[]>;
+  /** The current version id of the primary profile of each of these emails that has one (team_primary_version_ids). */
+  primaryVersionIds(emails: string[]): Promise<{ email: string; versionId: string }[]>;
+  /**
+   * Shares primary profiles' current versions as the sender (a lead or People Partner, whose targets the server has already checked;
+   * team_share_profile_versions re-checks the versions). The database's error code and message are returned as they are: the caller
+   * (lib/db/sharesCore.ts mapShareError) shows only its own known sentences and drops the rest.
+   */
+  shareVersions(senderEmail: string, versionIds: string[], recipients: string[], message: string): Promise<{ ok: true; count: number } | { ok: false; code: string; message: string }>;
 };
 
 export function createLeadProfileSource(client: SupabaseClient = serviceClient()): LeadProfileSource {
@@ -120,6 +131,22 @@ export function createLeadProfileSource(client: SupabaseClient = serviceClient()
       const { data, error } = await client.rpc("team_version_owner_email", { p_version_id: versionId });
       if (error) throw dbError(error);
       return typeof data === "string" ? data : null;
+    },
+    async primaryVersionIds(emails) {
+      const { data, error } = await client.rpc("team_primary_version_ids", { p_emails: emails });
+      if (error || !Array.isArray(data)) throw dbError(error);
+      return (data as { email?: unknown; version_id?: unknown }[]).flatMap((r) => (typeof r.email === "string" && typeof r.version_id === "string" ? [{ email: r.email, versionId: r.version_id }] : []));
+    },
+    async shareVersions(senderEmail, versionIds, recipients, message) {
+      const { data, error } = await client.rpc("team_share_profile_versions", { p_sender_email: senderEmail, p_version_ids: versionIds, p_recipients: recipients, p_message: message });
+      if (error) return { ok: false, code: error.code ?? "", message: error.message ?? "" };
+      return { ok: true, count: typeof data === "number" ? data : 0 };
+    },
+    async profileFacets(emails) {
+      const { data, error } = await client.rpc("team_profile_facets", { p_emails: emails });
+      const facets = error ? null : parseFacetRows(data);
+      if (error || facets === null) throw dbError(error);
+      return facets;
     },
   };
 }

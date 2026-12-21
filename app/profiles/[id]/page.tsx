@@ -5,6 +5,7 @@ import { DeleteProfileButton, DeleteVersionButton } from "@/components/DeleteBut
 import DownloadPdfButton from "@/components/DownloadPdfButton";
 import MarkPrimaryButton, { PrimaryBadge } from "@/components/MarkPrimaryButton";
 import ProfileViewLayout from "@/components/ProfileViewLayout";
+import ShareButton from "@/components/ShareButton";
 import SavedProfileDocument from "@/components/SavedProfileDocument";
 import { getMyProfile, getVersion } from "@/lib/db/profiles";
 import { versionName } from "@/lib/versionLabel";
@@ -42,12 +43,15 @@ export default async function ProfileDetailPage({ params }: { params: Promise<{ 
       cardAction={<DeleteProfileButton profileId={profile.id} />}
       rail={
         latestVersionId && (
-          <Link
-            href={`${home}?version=${latestVersionId}`}
-            className="block bg-brand-500 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm hover:bg-brand-600"
-          >
-            Open in editor
-          </Link>
+          <div className="space-y-2">
+            <Link
+              href={`${home}?version=${latestVersionId}`}
+              className="block bg-brand-500 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm hover:bg-brand-600"
+            >
+              Open in editor
+            </Link>
+            {profile.template === "internal" && <ShareButton variant="primary" label="Share profile" source={{ versionIds: [latestVersionId] }} summary="this profile" />}
+          </div>
         )
       }
       history={
@@ -75,6 +79,7 @@ export default async function ProfileDetailPage({ params }: { params: Promise<{ 
                       Open in editor
                     </Link>
                     {full && <DownloadPdfButton template={full.template} data={full.data} versionId={v.id} />}
+                    {profile.template === "internal" && <ShareButton source={{ versionIds: [v.id] }} summary={versionName(v.versionNo)} />}
                   </div>
                 </li>
               );

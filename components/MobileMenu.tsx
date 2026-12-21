@@ -16,6 +16,8 @@ export interface NavLink {
   href: string;
   label: string;
   external?: boolean;
+  /** A small count after the label (e.g. profiles shared with you that you have not opened). */
+  badge?: number;
 }
 
 /** True when `pathname` is this link's page; My Profiles and Manage also stay marked on their detail pages. */
@@ -111,6 +113,7 @@ export default function MobileMenu({ links }: { links: NavLink[] }) {
                       ) : (
                         <Link href={link.href} className={cls} aria-current={active ? "page" : undefined}>
                           {link.label}
+                          {link.badge ? <span className="ml-2 bg-brand-500 px-1.5 text-xs font-semibold leading-5 text-white" aria-label={`${link.badge} new`}>{link.badge}</span> : null}
                         </Link>
                       )}
                     </li>

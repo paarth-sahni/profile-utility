@@ -6,10 +6,12 @@
  * Whoever calls this must have checked canOpenProfileOf / canSeeTeamList first. Server-only. Never logs profile content.
  */
 import "server-only";
+import { chunk, type ProfileFacet } from "@/lib/profileFacets";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createLeadProfileSource } from "@/lib/sync/adminClient";
 import type { TeamAccess } from "@/lib/teamAccess";
-import { getPrimaryVersionByEmailAs, listPrimaryOwnersAs, parseLoadedVersion, type LoadedVersion } from "./profilesCore";
+import { getPrimaryVersionByEmailAs, listPrimaryOwnersAs, parseLoadedVersion, profileFacetsAs, type LoadedVersion } from "./profilesCore";
+import { mapShareError } from "./sharesCore";
 
 export type PrimaryProfileResult = { status: "ok"; version: LoadedVersion } | { status: "none" } | { status: "unavailable" };
 
@@ -52,6 +54,27 @@ export async function primaryEmailsAmong(user: { id: string; email: string }, ac
   }
 }
 
+/**
+ * Job title, experience line and technologies of the primary profiles among these emails: one entry per person who has one, so the
+ * result also says who has a profile. Staff (managers, admins) read the existing tables with their own session: no database
+ * change is needed. Leads use the service-role function `team_profile_facets` (supabase/migrations/20261207120000_profile_facets.sql,
+ * which must be applied to the database in use); null when it cannot be read.
+ */
+export async function profileFacetsAmong(user: { id: string; email: string }, access: TeamAccess, emails: string[]): Promise<ProfileFacet[] | null> {
+  const wanted = [...new Set(emails.map((e) => e.trim().toLowerCase()))];
+  try {
+    if (viaSession(access, user)) return await profileFacetsAs({ supabase: await createSupabaseServerClient(), userId: user.id }, wanted);
+    if (access.level !== "lead") return null;
+    const source = createLeadProfileSource();
+    return (await Promise.all(chunk(wanted).map((part) => source.profileFacets(part)))).flat();
+  } catch (e) {
+    // no email, no content: the error's name and, for the database, its short code ("FACETS_FAILED:PGRST202" = function missing)
+    const why = e instanceof Error ? (/^FACETS_FAILED(:[A-Za-z0-9]{1,10})?$/.test(e.message) ? e.message : e.name) : "unknown";
+    console.error(`[team list] could not read the profile details for the filters (${why})`);
+    return null;
+  }
+}
+
 /** The owner's email of a saved version for a lead (the PDF file name), or null. Staff and owners use their session instead. */
 export async function versionOwnerEmailForLead(access: TeamAccess, versionId: string): Promise<string | null> {
   if (access.level !== "lead") return null;
@@ -60,4 +83,24 @@ export async function versionOwnerEmailForLead(access: TeamAccess, versionId: st
   } catch {
     return null;
   }
+}
+
+/**
+ * email -> the current version of that person's primary profile, read with the service role (a lead's or People Partner's send:
+ * the caller has already checked, lib/shareAccess.ts, that these people are theirs to share). People without one are left out.
+ */
+export async function primaryVersionIdsViaService(emails: string[]): Promise<Map<string, string>> {
+  const rows = await createLeadProfileSource().primaryVersionIds(emails);
+  return new Map(rows.map((r) => [r.email.toLowerCase(), r.versionId]));
+}
+
+/**
+ * Shares primary profiles' current versions as `senderEmail` through the service-role function (leads and People Partners; the
+ * caller has checked the targets, the database re-checks the versions). Throws ForbiddenError, ShareInvalidError or
+ * SharingUnavailableError (lib/db/sharesCore.ts mapShareError); returns how many shares were made.
+ */
+export async function shareVersionsViaService(senderEmail: string, versionIds: string[], recipients: string[], message: string): Promise<number> {
+  const res = await createLeadProfileSource().shareVersions(senderEmail, versionIds, recipients, message);
+  if (!res.ok) mapShareError(res);
+  return res.ok ? res.count : 0;
 }

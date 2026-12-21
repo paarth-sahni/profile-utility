@@ -21,11 +21,24 @@ import {
   getVersionAs,
   getVersionForManagerAs,
   listMyProfilesAs,
+  profileFacetsAs,
   saveVersionAs,
   searchProfilesByNameAs,
   setPrimaryProfileAs,
   type DbContext,
 } from "../../lib/db/profilesCore";
+import {
+  getSharedVersionAs,
+  listSharesSentAs,
+  listSharesWithMeAs,
+  mapShareError,
+  revokeShareAs,
+  shareCountsAs,
+  shareVersionsAs,
+  sharedVersionOwnerEmailAs,
+  ShareInvalidError,
+  SharingUnavailableError,
+} from "../../lib/db/sharesCore";
 import type { SavePayload } from "../../lib/profilePayload";
 import { EXTERNAL_FIXTURE, INTERNAL_FIXTURE, MINIMAL_EXTERNAL_FIXTURE, MINIMAL_INTERNAL_FIXTURE } from "./fixtures";
 
@@ -222,6 +235,101 @@ describe("manager/admin name search and read-only views", () => {
 
   test("an unknown profile id is null, not an error", async () => {
     assert.equal(await getProfileForManagerAs(ctx.manager, "00000000-0000-0000-0000-00000000dead"), null);
+  });
+});
+
+describe("profile facets for the Profile Hub filters (profileFacetsAs): managers and admins read them from the existing tables", () => {
+  const ALEX = "member@example.test";
+  const JAMIE = "member2@example.test";
+
+  for (const who of ["manager", "admin"] as const) {
+    test(`${who}: one entry per person with a primary profile, with the job title, the experience line and distinct technologies`, async () => {
+      const facets = await profileFacetsAs(ctx[who], [ALEX, JAMIE, "lead@example.test", "Admin@Example.Test"]);
+      assert.deepEqual(facets.map((f) => f.email).sort(), [JAMIE, ALEX].sort(), "the lead has no primary profile and the admin's only profile is not primary");
+      for (const f of facets) {
+        assert.ok(f.jobTitle !== "" && f.experienceSummary !== "", "job title and experience line come from the current version");
+        const lower = f.technologies.map((t) => t.toLowerCase());
+        assert.ok(lower.length > 0 && new Set(lower).size === lower.length, "technologies from skills, tools and projects, none twice (any case)");
+      }
+    });
+  }
+
+  test("only the asked-for emails are returned, in any case; none asked, none returned", async () => {
+    assert.deepEqual((await profileFacetsAs(ctx.manager, ["MEMBER@example.test"])).map((f) => f.email), [ALEX]);
+    assert.deepEqual(await profileFacetsAs(ctx.manager, []), []);
+  });
+
+  test("Row Level Security still applies: a plain team member only ever gets their own profile", async () => {
+    const facets = await profileFacetsAs(ctx.member2, [ALEX, JAMIE]);
+    assert.deepEqual(facets.map((f) => f.email), [JAMIE]);
+  });
+});
+
+describe("sharing through the data layer (lib/db/sharesCore.ts): send, receive, open, revoke, and what goes wrong", () => {
+  const MEMBER2 = "member2@example.test";
+  let version = "";
+
+  before(async () => {
+    const saved = await saveVersionAs(ctx.member, internalPayload({ label: "Shared scratch" }));
+    createdProfiles.push(saved.profileId); // deleted (with its shares) by the admin in the file's after()
+    version = saved.versionId;
+  });
+
+  test("an owner shares a version; the recipient lists it, opens it once, and the counts follow", async () => {
+    assert.equal(await shareVersionsAs(ctx.member, [version], [MEMBER2], "have a look"), 1);
+
+    const before = await shareCountsAs(ctx.member2);
+    const mine = (await listSharesWithMeAs(ctx.member2)).find((s) => s.versionId === version);
+    assert.ok(mine, "the recipient lists it");
+    assert.equal(mine.senderEmail, "member@example.test");
+    assert.ok(mine.senderName !== "", "a sender name (or their email)");
+    assert.equal(mine.message, "have a look");
+    assert.equal(mine.viewed, false);
+    assert.ok(mine.name !== "" && mine.jobTitle !== "", "the profile's name and job title");
+    assert.ok(before.unread >= 1 && before.received >= before.unread);
+
+    const opened = await getSharedVersionAs(ctx.member2, mine.shareId);
+    assert.ok(opened, "the recipient opens it");
+    assert.equal(opened.version.template, "internal");
+    assert.equal(opened.version.data.name, INTERNAL_FIXTURE.name);
+    assert.equal(opened.version.meta.versionId, version);
+    assert.equal(opened.share.sharedByEmail, "member@example.test");
+    assert.equal(opened.share.message, "have a look");
+    assert.ok(opened.share.sharedAt !== "");
+
+    assert.equal((await listSharesWithMeAs(ctx.member2)).find((s) => s.shareId === mine.shareId)?.viewed, true);
+    assert.equal((await shareCountsAs(ctx.member2)).unread, before.unread - 1);
+    assert.equal(await sharedVersionOwnerEmailAs(ctx.member2, version), "member@example.test");
+    assert.equal(await sharedVersionOwnerEmailAs(ctx.manager, version), null);
+  });
+
+  test("nobody else can open it, not even a manager or the sender", async () => {
+    const shareId = (await listSharesWithMeAs(ctx.member2)).find((s) => s.versionId === version)?.shareId as string;
+    for (const who of ["manager", "admin", "member", "checker"] as const) {
+      assert.equal(await getSharedVersionAs(ctx[who], shareId), null, who);
+    }
+  });
+
+  test("the sender sees it as sent and opened; only the sender revokes; after that it is gone for the recipient", async () => {
+    const sent = (await listSharesSentAs(ctx.member)).find((s) => s.versionId === version);
+    assert.ok(sent && sent.recipientEmail === MEMBER2 && sent.viewedAt !== null && sent.revokedAt === null);
+    await assert.rejects(revokeShareAs(ctx.member2, sent.shareId), ForbiddenError, "the recipient cannot revoke");
+    await assert.rejects(revokeShareAs(ctx.manager, sent.shareId), ForbiddenError);
+    await revokeShareAs(ctx.member, sent.shareId);
+    assert.equal(await getSharedVersionAs(ctx.member2, sent.shareId), null);
+    assert.ok(!(await listSharesWithMeAs(ctx.member2)).some((s) => s.shareId === sent.shareId));
+    assert.ok((await listSharesSentAs(ctx.member)).find((s) => s.shareId === sent.shareId)?.revokedAt, "still listed to the sender, as revoked");
+    await assert.rejects(revokeShareAs(ctx.member, sent.shareId), ForbiddenError, "revoking twice");
+  });
+
+  test("failures become our errors: forbidden, a sentence the sender can fix, or unavailable", async () => {
+    await assert.rejects(shareVersionsAs(ctx.member2, [version], ["member@example.test"], ""), ForbiddenError, "someone else's version");
+    await assert.rejects(shareVersionsAs(ctx.member, [version], ["colleague@gmail.com"], ""), (e: unknown) => e instanceof ShareInvalidError && /InfoBeans email/.test(e.message));
+    await assert.rejects(shareVersionsAs(ctx.member, [version], ["member@example.test"], ""), (e: unknown) => e instanceof ShareInvalidError && /yourself/.test(e.message));
+    await assert.rejects(shareVersionsAs(ctx.member, [version], [MEMBER2], "x".repeat(501)), (e: unknown) => e instanceof ShareInvalidError && /too long/.test(e.message));
+    assert.throws(() => mapShareError({ code: "PGRST202", message: "Could not find the function" }), SharingUnavailableError, "the migration was not run");
+    assert.throws(() => mapShareError({ code: "42883" }), SharingUnavailableError);
+    assert.throws(() => mapShareError({ code: "22023", message: "something with a secret: db.internal" }), (e: unknown) => e instanceof Error && e.name !== "ShareInvalidError" && !e.message.includes("secret"), "an unknown 22023 text is never shown");
   });
 });
 

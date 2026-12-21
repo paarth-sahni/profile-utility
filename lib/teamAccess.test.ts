@@ -1,7 +1,7 @@
 /** Purpose: unit tests for lib/teamAccess.ts: who gets the team list and whose profile link they may open. Fictional emails. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accessFor, canOpenProfileOf, canSeeTeamList, decideAccess } from "./teamAccess";
+import { accessFor, canOpenProfileOf, canSeeTeamList, decideAccess, isPeoplePartner, isStaffRole } from "./teamAccess";
 
 const yes = { ok: true as const, data: true };
 const no = { ok: true as const, data: false };
@@ -14,6 +14,17 @@ test("staff, leads and members", () => {
   assert.deepEqual(decideAccess("checker", yes), { level: "lead", teamsAvailable: true });
   assert.deepEqual(decideAccess("team_member", no), { level: "member", teamsAvailable: true });
   assert.deepEqual(decideAccess("checker", no), { level: "member", teamsAvailable: true });
+});
+
+test("a People Partner has lead-level access with or without reportees, and is never staff", () => {
+  assert.deepEqual(decideAccess("people_partner", no), { level: "lead", teamsAvailable: true });
+  assert.deepEqual(decideAccess("people_partner", yes), { level: "lead", teamsAvailable: true });
+  assert.deepEqual(decideAccess("people_partner", down), { level: "lead", teamsAvailable: false }, "the role comes from the database, so Teams being down does not take it away");
+  assert.equal(isStaffRole("people_partner"), false);
+  assert.equal(isPeoplePartner("people_partner"), true);
+  assert.equal(isPeoplePartner("manager"), false);
+  assert.equal(canSeeTeamList(decideAccess("people_partner", no)), true);
+  assert.equal(canOpenProfileOf(decideAccess("people_partner", no), "me@example.test", "other@example.test"), true);
 });
 
 test("Teams data unavailable: team members keep only their own access, managers and admins keep theirs", () => {

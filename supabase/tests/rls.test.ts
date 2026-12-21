@@ -788,3 +788,283 @@ describe("lead profile reads (team_primary_profile*, team_version_owner_email): 
     assert.equal((await service.rpc("team_version_owner_email", { p_version_id: versionsC[0] })).data, "member2@example.test");
   });
 });
+
+describe("profile facets (team_profile_facets) for a lead's Profile Hub filters: the service key only", () => {
+  const ARGS = { p_emails: ["member@example.test", "Member2@example.test", "lead@example.test", "admin@example.test"] };
+  type Facet = { email: string; job_title: string; experience_summary: string; technologies: string[] };
+  const service = () =>
+    createClient(requireEnv("NEXT_PUBLIC_SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+
+  test("anon and every signed-in role (a lead in the Teams data too) are refused", async () => {
+    const lead = await signedIn("lead" as RoleName);
+    try {
+      for (const client of [anon, lead, ...ROLES.map(db)]) {
+        assert.ok((await client.rpc("team_profile_facets", ARGS)).error, "team_profile_facets must be refused");
+      }
+    } finally {
+      await lead.auth.signOut();
+    }
+  });
+
+  test("one row per person with a primary profile, the experience line as written, technologies distinct", async () => {
+    const res = await service().rpc("team_profile_facets", ARGS);
+    assert.equal(res.error, null);
+    const rows = res.data as Facet[];
+    assert.deepEqual(rows.map((r) => r.email).sort(), ["member2@example.test", "member@example.test"], "the admin's profile is not primary; the lead has none; emails matched in any case");
+    for (const r of rows) {
+      assert.equal(typeof r.job_title, "string");
+      assert.equal(typeof r.experience_summary, "string");
+      assert.ok(Array.isArray(r.technologies));
+      const lower = r.technologies.map((t) => t.toLowerCase());
+      assert.equal(new Set(lower).size, lower.length, "no technology twice (any case)");
+      assert.ok(r.technologies.every((t) => t === t.trim() && t !== ""), "trimmed, none empty");
+    }
+    const member = rows.find((r) => r.email === "member@example.test");
+    assert.ok(member && member.technologies.length > 0, "the seeded primary profile names skills / tools / project technologies");
+  });
+
+  test("no emails, or more than 5000, return nothing instead of failing", async () => {
+    assert.deepEqual((await service().rpc("team_profile_facets", { p_emails: [] })).data, []);
+    const tooMany = Array.from({ length: 5001 }, (_, i) => `person${i}@example.test`).concat("member@example.test");
+    assert.deepEqual((await service().rpc("team_profile_facets", { p_emails: tooMany })).data, []);
+  });
+});
+
+describe("user activity: last_login_at and last_updated_at", () => {
+  const activity = async (r: RoleName): Promise<{ login: string | null; updated: string | null }> => {
+    const row = rows(await db("admin").from("app_users").select("last_login_at,last_updated_at").eq("id", userId[r]))[0];
+    return { login: (row.last_login_at as string | null) ?? null, updated: (row.last_updated_at as string | null) ?? null };
+  };
+
+  test("nobody can write the columns through the API, not even their own row or an admin's", async () => {
+    for (const r of ["member", "manager", "admin"] as const) {
+      const login = await db(r).from("app_users").update({ last_login_at: new Date().toISOString() }).eq("id", userId[r]).select();
+      assert.ok(nothingHappened(login), `${r} must not set last_login_at`);
+      const updated = await db(r).from("app_users").update({ last_updated_at: new Date().toISOString() }).eq("id", userId[r]).select();
+      assert.ok(nothingHappened(updated), `${r} must not set last_updated_at`);
+    }
+    const other = await db("admin").from("app_users").update({ last_login_at: new Date().toISOString() }).eq("id", userId.member).select();
+    assert.ok(nothingHappened(other), "an admin must not set someone else's value either");
+  });
+
+  test("the guard still refuses any other column, for an admin as well", async () => {
+    const res = await db("admin").from("app_users").update({ full_name: "Renamed" }).eq("id", userId.member).select();
+    assert.ok(nothingHappened(res));
+  });
+
+  test("touch_last_login stamps only the caller; anon is refused", async () => {
+    const before = { member: await activity("member"), member2: await activity("member2") };
+    const res = await db("member2").rpc("touch_last_login");
+    assert.equal(res.error, null);
+    const after = { member: await activity("member"), member2: await activity("member2") };
+    assert.ok(after.member2.login !== null && Date.now() - new Date(after.member2.login).getTime() < 60_000, "member2's sign-in time is now");
+    assert.equal(after.member.login, before.member.login, "member's value is untouched");
+    assert.equal(after.member2.updated, before.member2.updated, "signing in does not change last_updated_at");
+    assert.ok((await anon.rpc("touch_last_login")).error, "anon must be refused");
+  });
+
+  test("saving a profile stamps the owner's last_updated_at (and nobody else's)", async () => {
+    const before = { member: await activity("member"), member2: await activity("member2") };
+    const pid = await saveAs("member2", "internal", FULL_INTERNAL);
+    try {
+      const after = { member: await activity("member"), member2: await activity("member2") };
+      assert.ok(after.member2.updated !== null && Date.now() - new Date(after.member2.updated).getTime() < 60_000, "member2's last save is now");
+      assert.equal(after.member.updated, before.member.updated, "member's value is untouched");
+      assert.equal(after.member2.login, before.member2.login, "saving does not change last_login_at");
+    } finally {
+      await db("admin").from("profiles").delete().eq("id", pid);
+    }
+  });
+});
+
+describe("the people_partner role", () => {
+  test("it is a value of app_role, and users still cannot give it to themselves", async () => {
+    const own = await db("member").from("app_users").update({ role: "people_partner" }).eq("id", userId.member).select();
+    assert.ok(nothingHappened(own), "a member must not take the role");
+    const viaAdmin = await db("admin").from("app_users").update({ role: "people_partner" }).eq("id", userId.admin).select();
+    assert.ok(nothingHappened(viaAdmin), "an admin must not change their own role");
+  });
+});
+
+describe("sharing profiles in the app (profile_shares and its functions)", () => {
+  const service = () =>
+    createClient(requireEnv("NEXT_PUBLIC_SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+  const MEMBER2 = "member2@example.test";
+  const sent: string[] = []; // every share id these tests create, deleted afterwards (the service role is the only one allowed to)
+  const scratch: string[] = []; // scratch profiles: deleting them takes their shares along
+  let ownVersion = ""; // a version of a scratch profile owned by member
+  let primaryCurrent = ""; // member2's seeded primary profile's current version
+
+  const share = (r: RoleName, versions: string[], recipients: string[], message = "") =>
+    db(r).rpc("share_profile_versions", { p_version_ids: versions, p_recipients: recipients, p_message: message });
+  const mine = async (r: RoleName, fn: "list_shares_with_me" | "list_shares_sent") => rows(await db(r).rpc(fn));
+  const track = async (r: RoleName) => {
+    for (const s of await mine(r, "list_shares_sent")) if (!sent.includes(String(s.share_id))) sent.push(String(s.share_id));
+  };
+
+  before(async () => {
+    const pid = await saveAs("member", "internal", FULL_INTERNAL);
+    scratch.push(pid);
+    ownVersion = String(rows(await db("admin").from("profile_versions").select("id").eq("profile_id", pid))[0].id);
+    const c = rows(await db("admin").from("profiles").select("current_version_id,is_primary").eq("id", profileC))[0];
+    assert.equal(c.is_primary, true, "the seed makes member2's profile primary");
+    primaryCurrent = String(c.current_version_id);
+  });
+  after(async () => {
+    if (sent.length > 0) await service().from("profile_shares").delete().in("id", sent);
+    for (const pid of scratch) await db("admin").from("profiles").delete().eq("id", pid);
+  });
+
+  test("an owner shares their own version: the recipient sees it, nobody else does (not even a manager or admin)", async () => {
+    const res = await share("member", [ownVersion], [MEMBER2], "  please review  ");
+    assert.equal(res.error, null);
+    assert.equal(res.data, 1);
+    await track("member");
+    const inbox = await mine("member2", "list_shares_with_me");
+    const got = inbox.find((s) => s.version_id === ownVersion);
+    assert.ok(got, "the recipient lists it");
+    assert.equal(got.sender_email, "member@example.test");
+    assert.equal(got.message, "  please review  ");
+    assert.equal(got.viewed, false);
+    assert.equal(got.job_title, "Engineer");
+    for (const r of ["checker", "manager", "admin", "member"] as const) {
+      assert.ok(!(await mine(r, "list_shares_with_me")).some((s) => s.version_id === ownVersion), `${r} has not been sent it`);
+      const direct = rows(await db(r).from("profile_shares").select("id").eq("version_id", ownVersion));
+      assert.equal(direct.length, r === "member" ? 1 : 0, `${r} reads the table through RLS: only the sender sees the row`);
+    }
+    assert.equal(rows(await db("member2").from("profile_shares").select("id").eq("version_id", ownVersion)).length, 1, "the recipient reads their row");
+    assert.ok((await mine("member", "list_shares_sent")).some((s) => s.version_id === ownVersion && s.recipient_email === MEMBER2));
+    assert.ok(!(await mine("member2", "list_shares_sent")).some((s) => s.version_id === ownVersion), "the recipient did not send it");
+  });
+
+  test("opening it: only the recipient gets the profile; the first look marks it viewed; counts and owner email follow", async () => {
+    const shareId = String((await mine("member2", "list_shares_with_me")).find((s) => s.version_id === ownVersion)?.share_id);
+    for (const r of ["member", "manager", "admin", "checker"] as const) {
+      assert.equal((await db(r).rpc("get_shared_version", { p_share_id: shareId })).data, null, `${r} cannot open someone else's share`);
+      assert.equal((await db(r).rpc("shared_version_owner_email", { p_version_id: ownVersion })).data, null);
+    }
+    assert.ok((await anon.rpc("get_shared_version", { p_share_id: shareId })).error, "anon is refused");
+    const before = rows(await db("member2").rpc("my_share_counts"))[0];
+    const opened = await db("member2").rpc("get_shared_version", { p_share_id: shareId });
+    assert.equal(opened.error, null);
+    const v = opened.data as { template: string; data: { name: string }; sharedBy: string; sharedByEmail: string; message: string };
+    assert.equal(v.template, "internal");
+    assert.equal(v.data.name, "Scratch Internal");
+    assert.equal(v.sharedByEmail, "member@example.test");
+    assert.equal(v.message, "  please review  ");
+    const after = rows(await db("member2").rpc("my_share_counts"))[0];
+    assert.equal(Number(after.unread), Number(before.unread) - 1, "one fewer unread");
+    assert.equal(Number(after.received), Number(before.received));
+    assert.equal((await mine("member2", "list_shares_with_me")).find((s) => s.share_id === shareId)?.viewed, true);
+    assert.equal((await db("member2").rpc("shared_version_owner_email", { p_version_id: ownVersion })).data, "member@example.test");
+    const seen = rows(await db("member").rpc("list_shares_sent")).find((s) => s.share_id === shareId);
+    assert.ok(seen?.viewed_at, "the sender sees that it was opened");
+  });
+
+  test("the sender revokes: it disappears for the recipient; nobody else can revoke it", async () => {
+    const shareId = String((await mine("member2", "list_shares_with_me")).find((s) => s.version_id === ownVersion)?.share_id);
+    for (const r of ["member2", "manager", "admin", "checker"] as const) {
+      assert.equal((await db(r).rpc("revoke_profile_share", { p_share_id: shareId })).error?.code, "42501", `${r} cannot revoke it`);
+    }
+    assert.equal((await db("member").rpc("revoke_profile_share", { p_share_id: shareId })).error, null);
+    assert.ok(!(await mine("member2", "list_shares_with_me")).some((s) => s.share_id === shareId), "gone from the recipient's list");
+    assert.equal((await db("member2").rpc("get_shared_version", { p_share_id: shareId })).data, null, "and cannot be opened");
+    assert.ok((await mine("member", "list_shares_sent")).find((s) => s.share_id === shareId)?.revoked_at, "the sender sees it as revoked");
+    assert.equal((await db("member").rpc("revoke_profile_share", { p_share_id: shareId })).error?.code, "42501", "revoking twice is refused");
+    // sending again revives it, unread
+    assert.equal((await share("member", [ownVersion], [MEMBER2])).data, 1);
+    const again = (await mine("member2", "list_shares_with_me")).find((s) => s.version_id === ownVersion);
+    assert.equal(again?.viewed, false);
+  });
+
+  test("who may send: owners their own versions; managers and admins a primary profile's CURRENT version; nobody else", async () => {
+    assert.equal((await share("member2", [versionsA[0]], ["member@example.test"])).error?.code, "42501", "a member cannot share someone else's version");
+    assert.equal((await share("member", [primaryCurrent], [MEMBER2])).error?.code, "42501");
+    assert.equal((await share("checker", [primaryCurrent], ["member@example.test"])).error?.code, "42501", "a checker is not a sender");
+    const current = String(rows(await db("admin").from("profiles").select("current_version_id").eq("id", profileA))[0].current_version_id);
+    const other = versionsA.find((v) => v !== current) as string;
+    assert.equal((await share("manager", [other], [MEMBER2])).error?.code, "42501", "a manager cannot share a non-current version");
+    assert.equal((await share("manager", [versionsB[0]], ["member@example.test"])).error?.code, "42501", "nor an external profile");
+    for (const r of ["manager", "admin"] as const) {
+      const ok = await share(r, [primaryCurrent], ["member@example.test"], `from ${r}`);
+      assert.equal(ok.error, null, `${r} shares a primary profile's current version`);
+      await track(r);
+    }
+    assert.ok((await mine("member", "list_shares_with_me")).some((s) => s.version_id === primaryCurrent), "member received it");
+    assert.ok((await share("member", [], [MEMBER2])).error, "no versions at all is refused");
+    assert.ok((await anon.rpc("share_profile_versions", { p_version_ids: [primaryCurrent], p_recipients: ["member@example.test"], p_message: "" })).error, "anon is refused");
+  });
+
+  test("recipients and limits: company addresses or people with an account; not yourself; 25 and 500 at most", async () => {
+    const error = async (recipients: string[], message = "", versions = [ownVersion]) => (await share("member", versions, recipients, message)).error;
+    assert.equal((await error(["someone@gmail.com"]))?.code, "22023", "another domain");
+    assert.equal((await error(["nobody@example.test"]))?.code, "22023", "an unknown address on the test domain");
+    assert.equal((await error(["member@example.test"]))?.code, "22023", "yourself");
+    assert.equal((await error([]))?.code, "22023", "nobody");
+    assert.equal((await error(["a@infobeans.com", "b@gmail.com"]))?.code, "22023", "one bad address refuses the lot");
+    assert.equal((await error(Array.from({ length: 26 }, (_, i) => `p${i}@infobeans.com`)))?.code, "22023", "26 recipients");
+    assert.equal((await error([MEMBER2], "x".repeat(501)))?.code, "22023", "a 501-character message");
+    assert.equal(await error(["colleague@infobeans.com"], "x".repeat(500)), null, "a company address with no account yet, and a 500-character message, are fine");
+    await track("member");
+    assert.equal(await error(["colleague@infobeans.com"], "", Array(26).fill(ownVersion)), null, "the same version 26 times counts once");
+  });
+
+  test("nobody can write profile_shares directly, and anon cannot read it", async () => {
+    for (const r of ROLES) {
+      const ins = await db(r).from("profile_shares").insert({ version_id: ownVersion, profile_id: profileA, sender_id: userId[r], recipient_email: "x@infobeans.com" }).select();
+      assert.ok(nothingHappened(ins), `${r} must not insert`);
+      assert.ok(nothingHappened(await db(r).from("profile_shares").update({ message: "x" }).eq("version_id", ownVersion).select()), `${r} must not update`);
+      assert.ok(nothingHappened(await db(r).from("profile_shares").delete().eq("version_id", ownVersion).select()), `${r} must not delete`);
+    }
+    assert.ok(nothingHappened(await anon.from("profile_shares").select("id")));
+  });
+
+  test("deleting the profile takes its shares along", async () => {
+    const pid = await saveAs("member", "internal", FULL_INTERNAL);
+    const vid = String(rows(await db("admin").from("profile_versions").select("id").eq("profile_id", pid))[0].id);
+    assert.equal((await share("member", [vid], [MEMBER2])).data, 1);
+    assert.ok((await mine("member2", "list_shares_with_me")).some((s) => s.version_id === vid));
+    await db("admin").from("profiles").delete().eq("id", pid);
+    assert.ok(!(await mine("member2", "list_shares_with_me")).some((s) => s.version_id === vid), "the share went with the profile");
+  });
+
+  test("the service-only functions (leads and People Partners): refused for anon and every signed-in role", async () => {
+    const lead = await signedIn("lead" as RoleName);
+    try {
+      for (const client of [anon, lead, ...ROLES.map(db)]) {
+        assert.ok((await client.rpc("team_share_profile_versions", { p_sender_email: "member@example.test", p_version_ids: [primaryCurrent], p_recipients: [MEMBER2], p_message: "" })).error, "send refused");
+        assert.ok((await client.rpc("team_primary_version_ids", { p_emails: [MEMBER2] })).error, "lookup refused");
+      }
+      for (const fn of ["_create_shares", "_share_recipient_ok"]) {
+        assert.ok((await service().rpc(fn, {})).error, `${fn} is internal: not even the service key runs it`);
+      }
+    } finally {
+      await lead.auth.signOut();
+    }
+  });
+
+  test("the service role: resolves primary versions, sends as the named sender, re-checks the version, refuses unknown senders", async () => {
+    const found = await service().rpc("team_primary_version_ids", { p_emails: [MEMBER2.toUpperCase(), "lead@example.test", "member@example.test"] });
+    assert.equal(found.error, null);
+    const map = new Map((found.data as { email: string; version_id: string }[]).map((r) => [r.email, r.version_id]));
+    assert.equal(map.get(MEMBER2), primaryCurrent, "emails matched in any case; people without a primary profile are left out");
+    assert.equal(map.has("lead@example.test"), false);
+
+    const sentOk = await service().rpc("team_share_profile_versions", { p_sender_email: "Lead@Example.Test", p_version_ids: [primaryCurrent], p_recipients: ["member@example.test"], p_message: "from the lead" });
+    assert.equal(sentOk.error, null);
+    assert.equal(sentOk.data, 1);
+    const got = (await mine("member", "list_shares_with_me")).find((s) => s.message === "from the lead");
+    assert.ok(got, "the recipient has it");
+    assert.equal(got.sender_email, "lead@example.test", "the lead is the sender");
+    sent.push(String(got.share_id));
+
+    const notPrimary = await service().rpc("team_share_profile_versions", { p_sender_email: "lead@example.test", p_version_ids: [ownVersion], p_recipients: [MEMBER2], p_message: "" });
+    assert.equal(notPrimary.error?.code, "42501", "a version that is not a primary profile's current one is refused");
+    const stranger = await service().rpc("team_share_profile_versions", { p_sender_email: "stranger@infobeans.com", p_version_ids: [primaryCurrent], p_recipients: ["member@example.test"], p_message: "" });
+    assert.equal(stranger.error?.code, "42501", "a sender without an account is refused");
+  });
+});
